@@ -13,6 +13,8 @@ import ShiftLights from "./components/ShiftLights";
 import SimWindDevices from "./components/SimWindDevices";
 import AmbientLights from "./components/AmbientLights";
 import Dashboards from "./components/Dashboards";
+import DeviceDefaultDashboard from "./components/Dashboards/Default";
+import { useDenim } from "./lib/denim";
 import TelemetryControls, { DotMode, MODE_TITLE } from "./components/Telemetry/Controls";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { HEARTBEAT_CLIENT } from "./components/Telemetry/clientsQueries";
@@ -80,7 +82,17 @@ const TelemetryMonitor: React.FC<{ onMode: (mode: DotMode) => void }> = ({ onMod
 // The `/` page when no Launch Page is set: the Dashboards app's
 // device/group-driven default. With a Launch Page the shell redirects there.
 // (On a phone, `/` is the sidebar's menu screen instead.)
-const defaultLanding = <Navigate to="/dashboards/default" replace />;
+// The `/` page on every layout: the settings' launch page if one is set,
+// else this device's default dashboard (Dashboards/Default picks it, or
+// falls back to the dashboards list). A RootComponent rather than the
+// shell's `welcome`, because the phone layout shows its menu at `/`
+// instead of `welcome`, so phones stopped launching their dashboard.
+const Home: React.FC = () => {
+  const { settings } = useDenim();
+  return settings.launchPage
+    ? <Navigate to={`/${settings.launchPage}`} replace />
+    : <DeviceDefaultDashboard />;
+};
 
 const components = { Shakers, LedsDevices, ShiftLights, SimWindDevices, AmbientLights, Dashboards };
 
@@ -133,7 +145,7 @@ const App: React.FC = () => {
         settingsTabs={settingsTabs}
         settingsGeneralFields={generalFields}
         useAppStatus={useMonocoqueAppStatus}
-        welcome={defaultLanding}
+        RootComponent={Home}
       />
       </TelemetryModeContext.Provider>
       </HubSubscriptionRouter>

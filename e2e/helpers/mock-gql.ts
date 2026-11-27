@@ -54,13 +54,20 @@ function gqlResponse(data: Record<string, unknown>) {
  *
  * @param elements - Raw `elements` JSON string to embed in the dashboard row.
  *                   Defaults to an empty v2 component list.
+ * @param deviceDefaults - getDeviceDefaults rows (deviceName 'default' is
+ *                   the rig-wide fallback). Defaults to none.
  */
 export async function mockGraphQL(
   page: Page,
   {
     dashboardName = 'E2E Test',
     elements,
-  }: { dashboardName?: string; elements?: string } = {},
+    deviceDefaults = [],
+  }: {
+    dashboardName?: string;
+    elements?: string;
+    deviceDefaults?: Array<{ deviceName: string; dash?: string | null; group?: string | null }>;
+  } = {},
 ) {
   const rawDashboardEntry = makeRawDashboardEntry(dashboardName, elements);
 
@@ -146,6 +153,21 @@ export async function mockGraphQL(
           status: 200,
           contentType: 'application/json',
           body: gqlResponse({ getDashboardEntry: rawDashboardEntry }),
+        });
+        break;
+
+      case 'getDeviceDefaults':
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: gqlResponse({
+            getDeviceDefaults: deviceDefaults.map((d, i) => ({
+              id: `e2e-device-default-${i}`,
+              dash: null,
+              group: null,
+              ...d,
+            })),
+          }),
         });
         break;
 
