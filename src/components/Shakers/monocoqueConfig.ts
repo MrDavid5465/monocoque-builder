@@ -130,7 +130,10 @@ export function buildPedalHapticBlocks(records: PedalHapticRec[], channels: Peda
     const channel = channelsById.get(r.channelId);
     if (!channel) return [];
     const effect = r.effect.toLowerCase();
-    const grows = r.amplitudeMax > r.amplitude && effect !== 'engine' && effect !== 'gear';
+    const bites = effect === 'bitepoint';
+    // monocoque can't play it without knowing which axis the pedal is.
+    if (bites && (channel.pedal !== 'clutch' || !channel.input || channel.inputAxis == null)) return [];
+    const grows = !bites && r.amplitudeMax > r.amplitude && effect !== 'engine' && effect !== 'gear';
     const lines = [
       `            device       = "Serial";`,
       `            type         = "Haptic";`,
@@ -145,6 +148,14 @@ export function buildPedalHapticBlocks(records: PedalHapticRec[], channels: Peda
       `            amplitude    = ${r.amplitude};`,
       `            modulation   = "${grows ? 'amplify' : 'none'}";`,
       ...(grows ? [`            amplitudeMax = ${r.amplitudeMax};`] : []),
+      ...(bites ? [
+        `            input        = "${channel.input}";`,
+        `            inputaxis    = ${channel.inputAxis};`,
+        `            inputreleased = ${channel.inputReleased};`,
+        `            inputpressed = ${channel.inputPressed};`,
+        `            bitepoint    = ${r.bitePoint ?? 30};`,
+        `            bitewidth    = ${r.biteWidth ?? 10};`,
+      ] : []),
     ];
     return `        {\n${lines.join('\n')}\n        }`;
   });

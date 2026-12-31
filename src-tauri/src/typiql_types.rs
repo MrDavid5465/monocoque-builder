@@ -303,6 +303,12 @@ pub struct PedalChannel {
     pub devpath: String,
     /// "throttle", "brake" or "clutch".
     pub pedal: String,
+    /// The pedal itself, for the bite point: its /dev/input/by-id path, ABS_
+    /// code, and the axis values with it up and fully down. See pedal_input.rs.
+    pub input: Option<String>,
+    pub input_axis: Option<u32>,
+    pub input_released: Option<i32>,
+    pub input_pressed: Option<i32>,
     /// The same profiles as ShakerChannel's (SoundDeviceProfile).
     pub profile_id: Option<String>,
 }
@@ -316,7 +322,7 @@ pub struct MonocoquePedalHaptic {
     pub id: String,
     /// PedalChannel.id.
     pub channel_id: String,
-    /// Same names as MonocoqueSoundDevice.effect.
+    /// Same names as MonocoqueSoundDevice.effect, and "bitepoint".
     pub effect: String,
     /// 10-100 Hz, the range the module accepts. Unused by the Engine effect,
     /// which follows rpm across that whole range.
@@ -326,6 +332,9 @@ pub struct MonocoquePedalHaptic {
     /// Percent at the effect's strongest. The strength is fixed when this is
     /// not above `amplitude`. Unused by Engine and Gear.
     pub amplitude_max: u32,
+    /// Bite point only: where it is and how much travel it covers, in percent.
+    pub bite_point: Option<u32>,
+    pub bite_width: Option<u32>,
     pub profile_id: Option<String>,
 }
 

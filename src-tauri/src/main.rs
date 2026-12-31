@@ -15,6 +15,7 @@ mod graphql;
 mod host_command;
 mod huenicorn;
 mod night_state;
+mod pedal_input;
 mod pipewire_dsp;
 mod preview_car;
 mod process_liveness;

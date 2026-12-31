@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@apollo/client/react';
 import { useHubCacheSync } from '../../Telemetry/hubCacheSync';
 import { GET_SERIAL_DEVICES, SerialDeviceInfo } from '../serialDevicesQueries';
 import {
-  ADD_PEDAL_CHANNEL, ADD_PEDAL_HAPTIC, GET_PEDAL_CHANNELS, GET_PEDAL_HAPTICS, PEDAL_CHANNEL_CHANGED,
+  ADD_PEDAL_CHANNEL, ADD_PEDAL_HAPTIC, DETECT_PEDAL_INPUT, GET_PEDAL_CHANNELS, GET_PEDAL_HAPTICS, PEDAL_CHANNEL_CHANGED,
   PEDAL_HAPTIC_CHANGED, PedalChannel, PedalHapticRec, REMOVE_PEDAL_CHANNEL, REMOVE_PEDAL_HAPTIC,
   UPDATE_PEDAL_CHANNEL, UPDATE_PEDAL_HAPTIC,
 } from './queries';
@@ -18,6 +18,10 @@ export const PEDAL_DEFAULT_EFFECT: Record<string, string> = {
 // Deliberately gentle: the motor sits under a foot, and a first try should
 // not startle.
 export const DEFAULT_PEDAL_HAPTIC = { frequency: 40, amplitude: 20, amplitudeMax: 40 };
+
+// Only a clutch has one. It is read from the pedal, not from the sim.
+export const BITE_POINT = 'bitepoint';
+export const DEFAULT_BITE_POINT = { ...DEFAULT_PEDAL_HAPTIC, amplitude: 30, amplitudeMax: 30, bitePoint: 30, biteWidth: 10 };
 
 // What the module's USB port is called in /dev/serial/by-id.
 const MODULE_LABEL = /pedal.*haptic/i;
@@ -46,6 +50,7 @@ export function usePedals(profileId: string | null) {
   const [removeChannel] = useMutation(REMOVE_PEDAL_CHANNEL, refetchChannels);
   const [addHaptic] = useMutation(ADD_PEDAL_HAPTIC, refetchHaptics);
   const [updateHaptic] = useMutation(UPDATE_PEDAL_HAPTIC);
+  const [detect] = useMutation(DETECT_PEDAL_INPUT);
   const [removeHaptic] = useMutation(REMOVE_PEDAL_HAPTIC, refetchHaptics);
 
   const allChannels: PedalChannel[] = useMemo(() => (channelData as any)?.getPedalChannels ?? [], [channelData]);
@@ -82,7 +87,16 @@ export function usePedals(profileId: string | null) {
   const toggleEffect = async (channel: PedalChannel, effect: string) => {
     const rec = hapticFor(channel, effect);
     if (rec) await removeHaptic({ variables: { id: rec.id } });
-    else await addHaptic({ variables: { values: { ...DEFAULT_PEDAL_HAPTIC, channelId: channel.id, effect, profileId } } });
+    else await addHaptic({ variables: { values: { ...(effect === BITE_POINT ? DEFAULT_BITE_POINT : DEFAULT_PEDAL_HAPTIC), channelId: channel.id, effect, profileId } } });
+  };
+
+  const detectInput = async (channel: PedalChannel) => {
+    const result = await detect();
+    const found = (result.data as any)?.detectPedalInput;
+    if (!found) throw new Error('No pedal was found.');
+    await update(channel, {
+      input: found.input, inputAxis: found.axis, inputReleased: found.released, inputPressed: found.pressed,
+    });
   };
 
   const updateEffect = (rec: PedalHapticRec, change: Partial<PedalHapticRec>) =>
@@ -94,17 +108,20 @@ export function usePedals(profileId: string | null) {
   const clone = async (from: string | null, to: string | null) => {
     for (const c of allChannels.filter(x => scopeOf(x) === to)) await remove(c);
     for (const c of allChannels.filter(x => scopeOf(x) === from)) {
-      const result = await addChannel({ variables: { values: { devpath: c.devpath, pedal: c.pedal, profileId: to } } });
+      const result = await addChannel({ variables: { values: {
+        devpath: c.devpath, pedal: c.pedal, input: c.input, inputAxis: c.inputAxis,
+        inputReleased: c.inputReleased, inputPressed: c.inputPressed, profileId: to,
+      } } });
       const channelId = (result.data as any)?.addPedalChannel?.id;
       if (!channelId) continue;
       for (const h of allHaptics.filter(x => x.channelId === c.id)) {
         await addHaptic({ variables: { values: {
           channelId, effect: h.effect, frequency: h.frequency, amplitude: h.amplitude,
-          amplitudeMax: h.amplitudeMax, profileId: to,
+          amplitudeMax: h.amplitudeMax, bitePoint: h.bitePoint, biteWidth: h.biteWidth, profileId: to,
         } } });
       }
     }
   };
 
-  return { channels, serialDevices, add, update, remove, hapticFor, toggleEffect, updateEffect, has, clone };
+  return { channels, serialDevices, add, update, remove, hapticFor, toggleEffect, updateEffect, detectInput, has, clone };
 }

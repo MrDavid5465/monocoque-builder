@@ -46,6 +46,21 @@ describe('pedal haptics in the monocoque config', () => {
     expect(buildPedalHapticBlocks([pedal({ channelId: 'gone' })], pedals)).toEqual([]);
   });
 
+  it('writes the bite point with the axis to read, once the pedal is known', () => {
+    const bite = pedal({ channelId: 'clutch', effect: 'bitepoint', bitePoint: 35, biteWidth: 12 });
+    expect(buildPedalHapticBlocks([bite], pedals)).toEqual([]);
+    const known: PedalChannel[] = [{
+      ...pedals[1], input: '/dev/input/by-id/pedals', inputAxis: 5, inputReleased: 1000, inputPressed: 0,
+    }];
+    const s = settings(buildPedalHapticBlocks([bite], known)[0]);
+    expect(s).toMatchObject({
+      pedal: '"clutch"', effect: '"bitepoint"', modulation: '"none"', input: '"/dev/input/by-id/pedals"',
+      inputaxis: '5', inputreleased: '1000', inputpressed: '0', bitepoint: '35', bitewidth: '12',
+    });
+    expect(s).not.toHaveProperty('tyre');
+    expect(buildPedalHapticBlocks([bite], [{ ...known[0], pedal: 'brake' }])).toEqual([]);
+  });
+
   it('is part of the full config, next to the other devices', () => {
     const config = buildFullMonocoqueConfig({
       shakerRecords: [], shakerChannels: [], dspEnabled: false,

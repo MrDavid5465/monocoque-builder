@@ -28,8 +28,8 @@ import { GET_SHIFT_LIGHTS, ShiftLightRec } from './ShiftLights/queries';
 import { GET_LEDS, LedsDeviceRec } from './LedsDevices/queries';
 import { GET_SIM_WINDS, SimWindDeviceRec } from './SimWindDevices/queries';
 import { GET_PEDAL_CHANNELS, GET_PEDAL_HAPTICS, PedalChannel, PedalHapticRec } from './Pedals/queries';
-import { usePedals } from './Pedals/usePedals';
-import { PedalEffectCell, PedalHeader } from './Pedals/cells';
+import { BITE_POINT, usePedals } from './Pedals/usePedals';
+import { BitePointCell, PedalEffectCell, PedalHeader } from './Pedals/cells';
 import { buildSoundDeviceBlocks, buildFullMonocoqueConfig, wrapMonocoqueConfigBlocks } from './monocoqueConfig';
 import DetailsGrid from '../../lib/typical-admin-fabric/lib/List';
 import { DisplaySchema } from '../../lib/typical-admin';
@@ -572,6 +572,28 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
       };
       return acc;
     }, {} as DisplaySchema<any>),
+    // Only a clutch has a bite point, so without one the column stays away.
+    ...(pedals.channels.some(p => p.pedal === 'clutch') ? {
+      [BITE_POINT]: {
+        label: 'Bite Point',
+        options: { minWidth: 200, maxWidth: 320 },
+        onRender: ({ values }: { values: GridRow }) => {
+          const { pedal } = values;
+          if (pedal?.pedal !== 'clutch') return null;
+          const haptic = pedals.hapticFor(pedal, BITE_POINT);
+          return (
+            <BitePointCell
+              channel={pedal}
+              effect={BITE_POINT}
+              rec={haptic}
+              onToggle={() => pedals.toggleEffect(pedal, BITE_POINT)}
+              onUpdate={change => haptic && pedals.updateEffect(haptic, change)}
+              onDetect={() => pedals.detectInput(pedal)}
+            />
+          );
+        },
+      },
+    } : {}),
     lfe: {
       label: 'LFE',
       options: { minWidth: 200, maxWidth: 320 },

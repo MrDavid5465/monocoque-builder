@@ -25,6 +25,14 @@ impl GamepadMutation {
         Ok(true)
     }
 
+    /// Waits for a pedal to be pressed and let go, and says which one it was.
+    /// Takes as long as that does, up to 8 seconds.
+    async fn detect_pedal_input(&self) -> GqlResult<crate::pedal_input::PedalInput> {
+        tokio::task::spawn_blocking(crate::pedal_input::detect)
+            .await?
+            .map_err(async_graphql::Error::new)
+    }
+
     /// Installs the `/dev/uinput` udev rule, returning "already-installed"
     /// or "installed". Not CRUD on stored data — it shells out to `pkexec`
     /// and reloads udev, the same class of exception as
