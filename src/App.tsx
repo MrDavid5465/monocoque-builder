@@ -11,6 +11,7 @@ import Shakers from "./components/Shakers"
 import LedsDevices from "./components/LedsDevices";
 import ShiftLights from "./components/ShiftLights";
 import SimWindDevices from "./components/SimWindDevices";
+import GameControls from "./components/GameControls";
 import AmbientLights from "./components/AmbientLights";
 import Dashboards from "./components/Dashboards";
 import DeviceDefaultDashboard from "./components/Dashboards/Default";
@@ -94,7 +95,7 @@ const Home: React.FC = () => {
     : <DeviceDefaultDashboard />;
 };
 
-const components = { Shakers, LedsDevices, ShiftLights, SimWindDevices, AmbientLights, Dashboards };
+const components = { Shakers, LedsDevices, ShiftLights, SimWindDevices, GameControls, AmbientLights, Dashboards };
 
 // The sidebar passes the title as children: logo and title are one home link.
 const Brand: React.FC<BrandProps> = ({ className, logoClassName, children }) => (

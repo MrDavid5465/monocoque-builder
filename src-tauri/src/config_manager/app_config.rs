@@ -91,6 +91,15 @@ pub fn applications() -> Vec<AppEntry> {
             "WindDirection",
             profiles(),
         ),
+        // No "Profiles" link: the page itself is the list, one entry per game.
+        entry(
+            "Game Controls",
+            "game-controls",
+            "GameControls",
+            RIG,
+            "Game",
+            vec![],
+        ),
         // ── LIGHTING ────────────────────────────────────────────────────
         entry(
             "LED Controllers",

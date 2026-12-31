@@ -588,7 +588,7 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
               rec={haptic}
               onToggle={() => pedals.toggleEffect(pedal, BITE_POINT)}
               onUpdate={change => haptic && pedals.updateEffect(haptic, change)}
-              onDetect={() => pedals.detectInput(pedal)}
+              onDetected={input => pedals.setInput(pedal, input)}
             />
           );
         },

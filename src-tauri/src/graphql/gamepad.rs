@@ -25,10 +25,22 @@ impl GamepadMutation {
         Ok(true)
     }
 
-    /// Waits for a pedal to be pressed and let go, and says which one it was.
-    /// Takes as long as that does, up to 8 seconds.
-    async fn detect_pedal_input(&self) -> GqlResult<crate::pedal_input::PedalInput> {
-        tokio::task::spawn_blocking(crate::pedal_input::detect)
+    /// Waits for a control to be used and says which one it was: a pedal, or
+    /// with `buttons` also a button, paddle, wheel or stick. Takes as long as
+    /// that does, up to 8 seconds.
+    async fn detect_input(
+        &self,
+        #[graphql(default)] buttons: bool,
+    ) -> GqlResult<crate::input_detect::DetectedInput> {
+        tokio::task::spawn_blocking(move || crate::input_detect::detect(buttons))
+            .await?
+            .map_err(async_graphql::Error::new)
+    }
+
+    /// Turns the wheel a few degrees each way to learn the motor's direction:
+    /// 1 or -1. Nobody may be holding the wheel.
+    async fn test_wheel_motor(&self) -> GqlResult<i32> {
+        tokio::task::spawn_blocking(crate::game_controls::motor_test)
             .await?
             .map_err(async_graphql::Error::new)
     }

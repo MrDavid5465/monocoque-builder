@@ -304,7 +304,7 @@ pub struct PedalChannel {
     /// "throttle", "brake" or "clutch".
     pub pedal: String,
     /// The pedal itself, for the bite point: its /dev/input/by-id path, ABS_
-    /// code, and the axis values with it up and fully down. See pedal_input.rs.
+    /// code, and the axis values with it up and fully down. See input_detect.rs.
     pub input: Option<String>,
     pub input_axis: Option<u32>,
     pub input_released: Option<i32>,
@@ -348,6 +348,91 @@ pub struct MonocoqueSimWindDevice {
     pub fan_power: f32,
     pub config: String,
     pub profile_id: Option<String>,
+}
+
+/// The controls of one game: which wheel, pedal or button plays which part of
+/// a virtual Xbox controller, and force feedback for a game without its own.
+/// At most one is on; `game_controls.rs` turns it into running programs.
+#[typiql_type]
+pub struct GameControlProfile {
+    #[typiql(key)]
+    pub id: String,
+    pub name: String,
+    pub enabled: Option<bool>,
+    /// Which game's telemetry the forces come from ("galactic-racer"), or
+    /// None/"none" for no force feedback.
+    pub force_feedback: Option<String>,
+    /// The wheelbase's strength at full force, in Nm.
+    pub base_nm: Option<f64>,
+    /// The most force the feedback may use, in Nm.
+    pub max_nm: Option<f64>,
+    /// How far the wheel turns from stop to stop, in degrees.
+    pub rotation_deg: Option<f64>,
+    /// Which way the motor turns: 1 or -1 from the motor test, 0/None before
+    /// it. No force without it.
+    pub motor_sign: Option<i32>,
+}
+
+/// One control of a GameControlProfile. Percentages, because that is what the
+/// page shows.
+#[typiql_type]
+pub struct GameControlBinding {
+    #[typiql(key)]
+    pub id: String,
+    pub profile_id: String,
+    pub name: String,
+    /// "vvvv:pppp" of the device; empty until one was detected.
+    pub device: String,
+    pub device_name: Option<String>,
+    /// "axis" or "button".
+    pub kind: String,
+    /// The ABS_ or BTN_ code.
+    pub code: u32,
+    /// What it plays on the virtual controller, e.g. "a", "rt", "lx", "ly+".
+    pub output: String,
+    /// Axis values with a pedal up and fully down. None for a control that
+    /// rests in the middle, such as a wheel.
+    pub released: Option<i32>,
+    pub pressed: Option<i32>,
+    /// A pedal that plays a button: how far down it presses, in percent.
+    pub press_point: Option<f64>,
+    /// Percent of the control's travel that gives full deflection.
+    pub travel: Option<f64>,
+    /// Percent around the middle that does nothing.
+    pub deadzone: Option<f64>,
+    /// The game's own deadzone, skipped over, in percent.
+    pub game_deadzone: Option<f64>,
+    pub invert: Option<bool>,
+}
+
+/// How force feedback feels in one kind of vehicle. The effects are in percent
+/// of the profile's `max_nm`; see game-controls/ffb.py for what each one is.
+#[typiql_type]
+pub struct GameForceFeedback {
+    #[typiql(key)]
+    pub id: String,
+    pub profile_id: String,
+    /// "car", "bike", "skimmer" or "pod".
+    pub vehicle: String,
+    pub centering: f64,
+    pub aligning: f64,
+    pub load: f64,
+    pub damping: f64,
+    pub lean: f64,
+    pub road: f64,
+    pub engine: f64,
+    pub boost: f64,
+    pub scrape: f64,
+    pub impacts: f64,
+    pub landing: f64,
+    pub aligning_peak_slip_deg: f64,
+    pub load_reference: f64,
+    pub impact_reference: f64,
+    pub impact_decay_ms: f64,
+    pub lean_reference: f64,
+    pub air_centering: f64,
+    pub drift_lightening: f64,
+    pub wreck_centering: f64,
 }
 
 /// A reusable dashboard component template saved globally across dashboards.
@@ -838,6 +923,7 @@ typiql_schema!(
     MonocoqueShiftLight, ShiftLightProfile,
     MonocoqueSimWindDevice, SimWindDeviceProfile,
     PedalChannel, MonocoquePedalHaptic,
+    GameControlProfile, GameControlBinding, GameForceFeedback,
     DashTemplate, ConnectedClient, DashGroup, KnownCar, KnownTrack, DeviceDefault,
     Car, File, NightMode, CarDashPan, PreviewCar, DashboardEntry, Recording, RecordingFrame, TrackLocation, Log;
     AppConfigQuery, DashboardFileSyncQuery, BuiltinTemplatesQuery, CarPhotoSyncQuery, CarCaptureQuery, AcTelemetryQuery, ShakerDspQuery, TrackGeocodeQuery, QueryRoot;

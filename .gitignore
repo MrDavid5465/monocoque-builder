@@ -56,3 +56,6 @@ src-tauri/.claude/settings.local.json
 /.design-sync/.cache/
 /.design-sync/learnings/
 /.design-sync/node_modules
+
+# Python bytecode from running src-tauri/game-controls
+__pycache__/

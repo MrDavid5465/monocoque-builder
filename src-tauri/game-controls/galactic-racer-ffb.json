@@ -1,0 +1,104 @@
+{
+  "device": "346e:0006",
+  "axis": 0,
+  "rotation_deg": 900,
+  "range": 0.12,
+  "base_nm": 12,
+  "max_nm": 4.8,
+  "master": 0.5,
+  "sign": 0,
+  "vehicles": {
+    "car": {
+      "aligning_peak_slip_deg": 10,
+      "load_reference": 12,
+      "impact_reference": 3000,
+      "impact_decay_ms": 70,
+      "air_centering": 0.15,
+      "drift_lightening": 0.5,
+      "wreck_centering": 0.2,
+      "lean_reference": 1.0,
+      "gains": {
+        "centering": 0.67,
+        "aligning": 0.42,
+        "load": 0.3,
+        "damping": 0.25,
+        "impacts": 0.553,
+        "scrape": 0.083,
+        "road": 0.215,
+        "engine": 0.112,
+        "boost": 0.166,
+        "landing": 0.511,
+        "lean": 0
+      }
+    },
+    "bike": {
+      "lean_reference": 1.0,
+      "aligning_peak_slip_deg": 5,
+      "load_reference": 6,
+      "impact_reference": 2200,
+      "impact_decay_ms": 70,
+      "air_centering": 0.15,
+      "drift_lightening": 0.5,
+      "wreck_centering": 0.2,
+      "gains": {
+        "centering": 0.3,
+        "aligning": 0.42,
+        "load": 0.4,
+        "damping": 0.25,
+        "impacts": 0.553,
+        "scrape": 0.083,
+        "road": 0.021,
+        "engine": 0.012,
+        "boost": 0.05,
+        "landing": 0.414,
+        "lean": 0.12
+      }
+    },
+    "skimmer": {
+      "aligning_peak_slip_deg": 6,
+      "load_reference": 11.5,
+      "impact_reference": 3200,
+      "impact_decay_ms": 70,
+      "air_centering": 0.25,
+      "drift_lightening": 0.5,
+      "wreck_centering": 0.2,
+      "lean_reference": 1.0,
+      "gains": {
+        "centering": 0.5,
+        "aligning": 0.4,
+        "load": 0.4,
+        "damping": 0.3,
+        "impacts": 0.553,
+        "scrape": 0.104,
+        "road": 0.083,
+        "engine": 0.062,
+        "boost": 0.124,
+        "landing": 0.414,
+        "lean": 0
+      }
+    },
+    "pod": {
+      "aligning_peak_slip_deg": 3,
+      "load_reference": 30,
+      "impact_reference": 5000,
+      "impact_decay_ms": 90,
+      "air_centering": 0.3,
+      "drift_lightening": 0.4,
+      "wreck_centering": 0.2,
+      "lean_reference": 1.0,
+      "gains": {
+        "centering": 0.55,
+        "aligning": 0.3,
+        "load": 0.45,
+        "damping": 0.35,
+        "impacts": 0.622,
+        "scrape": 0.124,
+        "road": 0.062,
+        "engine": 0.145,
+        "boost": 0.186,
+        "landing": 0.345,
+        "lean": 0
+      }
+    }
+  }
+}

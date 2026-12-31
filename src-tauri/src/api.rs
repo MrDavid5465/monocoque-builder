@@ -88,7 +88,7 @@ fn frontend_dist_dir() -> std::path::PathBuf {
     std::path::PathBuf::from("dist")
 }
 
-fn typiql_data_dir() -> std::path::PathBuf {
+pub(crate) fn typiql_data_dir() -> std::path::PathBuf {
     let config = read_app_config().unwrap_or_default();
     if let Some(dir) = config.settings.typiql_data_dir {
         let p = expand_tilde(&dir);
@@ -122,6 +122,31 @@ fn typiql_data_dir() -> std::path::PathBuf {
         .unwrap_or_else(|| std::path::PathBuf::from("data/typiql"))
 }
 
+/// Stack of the threads that answer requests; the default is 2 MiB.
+///
+/// Every type in `typiql_schema!` puts one more level of nested calls between
+/// a query and the types registered before it. In a debug build the three
+/// game controls types took the first ones past 2 MiB, which aborts the whole
+/// app. Only what is touched uses memory.
+const WORKER_STACK: usize = 16 * 1024 * 1024;
+
+pub fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    runtime_with_stack(WORKER_STACK)
+}
+
+/// For tests: half the stack, so they fail well before the app would.
+#[cfg(test)]
+pub fn tight_runtime() -> std::io::Result<tokio::runtime::Runtime> {
+    runtime_with_stack(WORKER_STACK / 2)
+}
+
+fn runtime_with_stack(bytes: usize) -> std::io::Result<tokio::runtime::Runtime> {
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .thread_stack_size(bytes)
+        .build()
+}
+
 pub async fn build_router() -> Router {
     let data_dir = typiql_data_dir();
     let adapter = JsonAdapter::new(data_dir.clone());
@@ -145,6 +170,10 @@ pub async fn build_router() -> Router {
     // and same shape as the DSP resume above.
     let gamma_adapter: Arc<dyn TypiQLAdapter> = Arc::new(adapter.clone());
     tokio::spawn(crate::huenicorn::run_gamma_pusher(gamma_adapter));
+
+    // Game controls and force feedback: needs an adapter handle too.
+    let controls_adapter: Arc<dyn TypiQLAdapter> = Arc::new(adapter.clone());
+    tokio::spawn(crate::game_controls::run(controls_adapter));
 
     // The preview-car pin cannot outlive the process that served it, and
     // starting clean doubles as the deliberate "reset it now" action —

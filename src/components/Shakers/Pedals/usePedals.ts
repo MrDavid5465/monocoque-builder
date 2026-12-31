@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useMutation, useQuery } from '@apollo/client/react';
+import { DetectedInput } from '../../shared/DetectInput';
 import { useHubCacheSync } from '../../Telemetry/hubCacheSync';
 import { GET_SERIAL_DEVICES, SerialDeviceInfo } from '../serialDevicesQueries';
 import {
-  ADD_PEDAL_CHANNEL, ADD_PEDAL_HAPTIC, DETECT_PEDAL_INPUT, GET_PEDAL_CHANNELS, GET_PEDAL_HAPTICS, PEDAL_CHANNEL_CHANGED,
+  ADD_PEDAL_CHANNEL, ADD_PEDAL_HAPTIC, GET_PEDAL_CHANNELS, GET_PEDAL_HAPTICS, PEDAL_CHANNEL_CHANGED,
   PEDAL_HAPTIC_CHANGED, PedalChannel, PedalHapticRec, REMOVE_PEDAL_CHANNEL, REMOVE_PEDAL_HAPTIC,
   UPDATE_PEDAL_CHANNEL, UPDATE_PEDAL_HAPTIC,
 } from './queries';
@@ -50,7 +51,6 @@ export function usePedals(profileId: string | null) {
   const [removeChannel] = useMutation(REMOVE_PEDAL_CHANNEL, refetchChannels);
   const [addHaptic] = useMutation(ADD_PEDAL_HAPTIC, refetchHaptics);
   const [updateHaptic] = useMutation(UPDATE_PEDAL_HAPTIC);
-  const [detect] = useMutation(DETECT_PEDAL_INPUT);
   const [removeHaptic] = useMutation(REMOVE_PEDAL_HAPTIC, refetchHaptics);
 
   const allChannels: PedalChannel[] = useMemo(() => (channelData as any)?.getPedalChannels ?? [], [channelData]);
@@ -90,14 +90,9 @@ export function usePedals(profileId: string | null) {
     else await addHaptic({ variables: { values: { ...(effect === BITE_POINT ? DEFAULT_BITE_POINT : DEFAULT_PEDAL_HAPTIC), channelId: channel.id, effect, profileId } } });
   };
 
-  const detectInput = async (channel: PedalChannel) => {
-    const result = await detect();
-    const found = (result.data as any)?.detectPedalInput;
-    if (!found) throw new Error('No pedal was found.');
-    await update(channel, {
-      input: found.input, inputAxis: found.axis, inputReleased: found.released, inputPressed: found.pressed,
-    });
-  };
+  const setInput = (channel: PedalChannel, found: DetectedInput) => update(channel, {
+    input: found.path, inputAxis: found.code, inputReleased: found.released, inputPressed: found.pressed,
+  });
 
   const updateEffect = (rec: PedalHapticRec, change: Partial<PedalHapticRec>) =>
     updateHaptic({ variables: { id: rec.id, update: change } });
@@ -123,5 +118,5 @@ export function usePedals(profileId: string | null) {
     }
   };
 
-  return { channels, serialDevices, add, update, remove, hapticFor, toggleEffect, updateEffect, detectInput, has, clone };
+  return { channels, serialDevices, add, update, remove, hapticFor, toggleEffect, updateEffect, setInput, has, clone };
 }

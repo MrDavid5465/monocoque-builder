@@ -34,8 +34,6 @@ export const UPDATE_PEDAL_CHANNEL = gql`mutation updatePedalChannel($id: String!
 export const REMOVE_PEDAL_CHANNEL = gql`mutation removePedalChannel($id: String!) { removePedalChannel(id: $id) { id } }`;
 export const PEDAL_CHANNEL_CHANGED = gql`subscription pedalChannelChanged { pedalChannelChanged { operationName value { ${channelFields} } } }`;
 
-export const DETECT_PEDAL_INPUT = gql`mutation detectPedalInput { detectPedalInput { input axis released pressed } }`;
-
 const hapticFields = `id channelId effect frequency amplitude amplitudeMax bitePoint biteWidth profileId`;
 export const GET_PEDAL_HAPTICS = gql`query getMonocoquePedalHaptics { getMonocoquePedalHaptics { ${hapticFields} } }`;
 export const ADD_PEDAL_HAPTIC = gql`mutation addMonocoquePedalHaptic($values: MonocoquePedalHapticInput!) { addMonocoquePedalHaptic(values: $values) { ${hapticFields} } }`;

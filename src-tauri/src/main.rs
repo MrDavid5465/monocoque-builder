@@ -10,12 +10,13 @@ mod api;
 mod config_manager;
 mod dev_env;
 mod device_enumeration;
+mod game_controls;
 mod gamepad;
 mod graphql;
 mod host_command;
 mod huenicorn;
+mod input_detect;
 mod night_state;
-mod pedal_input;
 mod pipewire_dsp;
 mod preview_car;
 mod process_liveness;
@@ -27,7 +28,6 @@ mod typiql_types;
 
 use axum::serve;
 use std::net::SocketAddr;
-use tokio::runtime::Runtime;
 fn main() {
     // First, before any thread exists: this mutates the process environment,
     // which is only safe while nothing else can be reading it, and the
@@ -49,7 +49,7 @@ fn main() {
     tauri::Builder::default()
         .setup(|_app| {
             std::thread::spawn(|| {
-                let rt = Runtime::new().unwrap();
+                let rt = api::runtime().unwrap();
                 rt.block_on(async {
                     // A 360° capture temporarily swaps out Assetto Corsa's
                     // display mode, upscaling and session settings. If a run

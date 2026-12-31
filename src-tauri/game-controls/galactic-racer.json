@@ -1,0 +1,21 @@
+{
+  "map": [
+    {"name": "steer", "dev": "346e:0006", "axis": 0, "to": "lx", "range": 0.12, "deadzone": 0.03, "skip_game_deadzone": 0.24},
+    {"name": "nose up (left clutch paddle)", "dev": "346e:0006", "axis": 4, "rest": -31000, "full": 32767, "to": "ly+"},
+    {"name": "nose down (right clutch paddle)", "dev": "346e:0006", "axis": 3, "rest": -31000, "full": 32767, "to": "ly-"},
+    {"name": "throttle", "dev": "044f:b678", "axis": 6, "rest": 1000, "full": 10, "to": "rt"},
+    {"name": "brake", "dev": "044f:b678", "axis": 2, "rest": 970, "full": 10, "to": "lt"},
+    {"name": "drift (clutch pedal)", "dev": "044f:b678", "axis": 5, "rest": 1000, "full": 10, "threshold": 0.3, "to": "x"},
+    {"name": "drift (handbrake)", "dev": "346e:001f", "axis": 7, "rest": 0, "full": 65535, "threshold": 0.3, "to": "x"},
+    {"name": "drift (left paddle)", "dev": "346e:0006", "button": 300, "to": "x"},
+    {"name": "boost (right paddle)", "dev": "346e:0006", "button": 301, "to": "a"},
+    {"name": "recover", "dev": "346e:0006", "button": 626, "to": "b"},
+    {"name": "use ability", "dev": "346e:0006", "button": 627, "to": "lb"},
+    {"name": "boost mode", "dev": "346e:0006", "button": 639, "to": "r3"},
+    {"name": "camera", "dev": "346e:0006", "button": 629, "to": "rb"},
+    {"name": "pause", "dev": "346e:0006", "button": 642, "to": "menu"},
+    {"name": "drift (button)", "dev": "346e:0006", "button": 640, "to": "x"},
+    {"name": "D-pad left/right", "dev": "346e:0006", "axis": 16, "to": "dx"},
+    {"name": "D-pad up/down", "dev": "346e:0006", "axis": 17, "to": "dy"}
+  ]
+}

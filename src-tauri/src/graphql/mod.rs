@@ -46,6 +46,7 @@ use crate::typiql_types::{
     PreviewCarChanged, ShakerChannelChanged, ShakerDspChannelChanged,
 };
 use crate::typiql_types::{
+    GameControlBindingChanged, GameControlProfileChanged, GameForceFeedbackChanged,
     LedsDeviceProfileChanged, MonocoqueLedsDeviceChanged, MonocoquePedalHapticChanged,
     MonocoqueShiftLightChanged, MonocoqueSimWindDeviceChanged, PedalChannelChanged,
     ShiftLightProfileChanged, SimWindDeviceProfileChanged, SoundDeviceProfileChanged,
@@ -212,6 +213,9 @@ enum DashboardUpdateEvent {
     MonocoqueSimWindDevice(MonocoqueSimWindDeviceChanged),
     PedalChannel(PedalChannelChanged),
     MonocoquePedalHaptic(MonocoquePedalHapticChanged),
+    GameControlProfile(GameControlProfileChanged),
+    GameControlBinding(GameControlBindingChanged),
+    GameForceFeedback(GameForceFeedbackChanged),
     // The nav bar's sim/car/track status — see `TelemetryStatus`. Sent only
     // on change, so it needs no include flag either.
     TelemetryStatus(TelemetryStatus),
@@ -418,6 +422,11 @@ impl QueryRoot {
 
     async fn simd_status(&self) -> SimdStatus {
         service_watchdogs::simd_status()
+    }
+
+    /// What the programs behind the Game Controls page are doing.
+    async fn game_controls_status(&self) -> crate::game_controls::GameControlsStatus {
+        crate::game_controls::status()
     }
 
     async fn monocoque_status(&self) -> MonocoqueStatus {
@@ -753,6 +762,15 @@ impl SubscriptionRoot {
             TypiQLBroker::<MonocoquePedalHapticChanged>::subscribe()
                 .map(DashboardUpdateEvent::MonocoquePedalHaptic)
                 .boxed(),
+            TypiQLBroker::<GameControlProfileChanged>::subscribe()
+                .map(DashboardUpdateEvent::GameControlProfile)
+                .boxed(),
+            TypiQLBroker::<GameControlBindingChanged>::subscribe()
+                .map(DashboardUpdateEvent::GameControlBinding)
+                .boxed(),
+            TypiQLBroker::<GameForceFeedbackChanged>::subscribe()
+                .map(DashboardUpdateEvent::GameForceFeedback)
+                .boxed(),
             telemetry_status_stream()
                 .map(DashboardUpdateEvent::TelemetryStatus)
                 .boxed(),
@@ -797,28 +815,41 @@ mod tests {
             .expect("the stream to stay open")
     }
 
+    fn test_schema(
+        dir: &std::path::Path,
+    ) -> async_graphql::Schema<
+        crate::typiql_types::TypiQLQuery,
+        crate::typiql_types::TypiQLMutation,
+        crate::typiql_types::TypiQLSubscription,
+    > {
+        std::fs::create_dir_all(dir).unwrap();
+        let mut adapters: AdapterMap = std::collections::HashMap::new();
+        adapters.insert(
+            "default",
+            Arc::new(JsonAdapter::new(dir)) as Arc<dyn TypiQLAdapter>,
+        );
+        adapters.insert(
+            "duckdb",
+            Arc::new(typiql_adapter_duckdb::DuckDbAdapter::new(dir.join("r.duckdb")).unwrap())
+                as Arc<dyn TypiQLAdapter>,
+        );
+        adapters.insert(
+            "logs",
+            Arc::new(JsonAdapter::new(dir.join("logs"))) as Arc<dyn TypiQLAdapter>,
+        );
+        build_typiql_schema(adapters)
+    }
+
     /// The hub's merged subscription, end to end against a real schema: it
     /// opens with the current telemetry status, and a device row written
     /// through the generated CRUD arrives on it as its `<Type>Changed` event
     /// — the event the LEDs page used to hold a subscription of its own for.
     #[test]
     fn dashboard_updates_carries_status_and_device_changes() {
-        let runtime = tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .build()
-            .unwrap();
+        let runtime = crate::api::runtime().unwrap();
         runtime.block_on(async {
             let dir = std::env::temp_dir().join(format!("hub-test-{}", uuid::Uuid::new_v4()));
-            std::fs::create_dir_all(&dir).unwrap();
-            let mut adapters: AdapterMap = std::collections::HashMap::new();
-            adapters.insert("default", Arc::new(JsonAdapter::new(dir.clone())) as Arc<dyn TypiQLAdapter>);
-            adapters.insert(
-                "duckdb",
-                Arc::new(typiql_adapter_duckdb::DuckDbAdapter::new(dir.join("r.duckdb")).unwrap())
-                    as Arc<dyn TypiQLAdapter>,
-            );
-            adapters.insert("logs", Arc::new(JsonAdapter::new(dir.join("logs"))) as Arc<dyn TypiQLAdapter>);
-            let schema = build_typiql_schema(adapters);
+            let schema = test_schema(&dir);
 
             let mut events = schema.execute_stream(
                 "subscription { dashboardUpdates(includeTelemetry: false, includeNightClock: false, \
@@ -846,6 +877,26 @@ mod tests {
                 }
             };
             assert_eq!(changed["dashboardUpdates"]["value"]["devpath"], "/dev/hub-test");
+            let _ = std::fs::remove_dir_all(&dir);
+        });
+    }
+
+    /// The type registered first is reached through all the others; running
+    /// out of stack on the way aborts the app (here: the whole test run).
+    #[test]
+    fn the_deepest_query_fits_the_stack() {
+        let runtime = crate::api::tight_runtime().unwrap();
+        runtime.block_on(async {
+            let dir = std::env::temp_dir().join(format!("deep-test-{}", uuid::Uuid::new_v4()));
+            let schema = test_schema(&dir);
+            // Spawned, like every request: block_on uses this thread's stack.
+            let answer =
+                tokio::spawn(
+                    async move { schema.execute("{ getMonocoqueSoundDevices { id } }").await },
+                )
+                .await
+                .unwrap();
+            assert!(answer.errors.is_empty(), "{:?}", answer.errors);
             let _ = std::fs::remove_dir_all(&dir);
         });
     }

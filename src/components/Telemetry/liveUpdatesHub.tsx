@@ -34,6 +34,9 @@ export type LiveUpdateTypename =
   | 'MonocoqueSimWindDeviceChanged'
   | 'PedalChannelChanged'
   | 'MonocoquePedalHapticChanged'
+  | 'GameControlProfileChanged'
+  | 'GameControlBindingChanged'
+  | 'GameForceFeedbackChanged'
   | 'TelemetryStatus';
 
 type Listener = (event: any) => void;

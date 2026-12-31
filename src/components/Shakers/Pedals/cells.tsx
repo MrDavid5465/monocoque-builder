@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { DefaultButton, Form } from '../../../lib/denim-fabric/lib';
+import React from 'react';
+import { Form } from '../../../lib/denim-fabric/lib';
 import { useRowCommit } from '../../../lib/per-form/useRowCommit';
+import DetectInput, { DetectedInput } from '../../shared/DetectInput';
 import { SerialDeviceInfo } from '../serialDevicesQueries';
 import { BITE_POINT, PEDALS } from './usePedals';
 import { PedalChannel, PedalHapticRec } from './queries';
@@ -94,36 +95,19 @@ export const PedalEffectCell: React.FC<{
 // The bite point: an effect cell, plus the pedal axis it needs to know.
 export const BitePointCell: React.FC<React.ComponentProps<typeof PedalEffectCell> & {
   channel: PedalChannel;
-  onDetect: () => Promise<void>;
-}> = ({ channel, onDetect, ...cell }) => {
-  const [status, setStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const detect = async () => {
-    setBusy(true);
-    setStatus('Press the clutch all the way down, then let go…');
-    try {
-      await onDetect();
-      setStatus(null);
-    } catch (e: any) {
-      setStatus(e?.message ?? String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const found = channel.input
-    ? `${channel.input.split('/').pop()!.replace(/^usb-|-event-joystick$/g, '')}, axis ${channel.inputAxis}`
-    : 'Not set: detect the pedal, or this effect is left out of the config.';
-  return (
-    <div>
-      <PedalEffectCell {...cell} />
-      {cell.rec && (
-        <>
-          <DefaultButton text="Detect pedal" disabled={busy} onClick={detect} />
-          <div style={{ fontSize: '0.8em', opacity: 0.7, marginTop: 4, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
-            {status ?? found}
-          </div>
-        </>
-      )}
-    </div>
-  );
-};
+  onDetected: (input: DetectedInput) => unknown;
+}> = ({ channel, onDetected, ...cell }) => (
+  <div>
+    <PedalEffectCell {...cell} />
+    {cell.rec && (
+      <DetectInput
+        text="Detect pedal"
+        hint="Press the clutch all the way down, then let go…"
+        current={channel.input
+          ? `${channel.input.split('/').pop()!.replace(/^usb-|-event-joystick$/g, '')}, axis ${channel.inputAxis}`
+          : 'Not set: detect the pedal, or this effect is left out of the config.'}
+        onDetected={onDetected}
+      />
+    )}
+  </div>
+);
