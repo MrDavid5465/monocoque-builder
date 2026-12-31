@@ -51,10 +51,14 @@ pub fn write_monocoque_config(new_config: String) -> Result<(), String> {
     }
     fs::write(path, new_config).map_err(|e| e.to_string())
 }
+/// `-x`: the whole name has to match. Without it pkill matches any process
+/// with "monocoque" in its name, which includes this app, so the Restart
+/// Monocoque button closed the builder.
+const RELOAD_MONOCOQUE_ARGS: [&str; 3] = ["-HUP", "-x", "monocoque"];
+
 pub fn reload_monocoque() -> Result<(), String> {
     crate::host_command::host_command("pkill")
-        .arg("-HUP")
-        .arg("monocoque")
+        .args(RELOAD_MONOCOQUE_ARGS)
         .output()
         .map_err(|e| e.to_string())?;
     Ok(())
