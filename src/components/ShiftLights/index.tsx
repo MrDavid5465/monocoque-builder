@@ -14,7 +14,7 @@ import { GET_SHIFT_LIGHTS, CREATE_SHIFT_LIGHT, REMOVE_SHIFT_LIGHT, SHIFT_LIGHT_C
 import { ShiftLightRec } from '../Shakers/ShiftLights/queries';
 
 function liveToInput(rec: ShiftLightRec, profileId: string | null) {
-  return { devid: rec.devid, subtype: rec.subtype, granularity: rec.granularity, config: rec.config, profileId };
+  return { devid: rec.devid, subtype: rec.subtype, granularity: rec.granularity, config: rec.config, gauge: rec.gauge, profileId };
 }
 
 const profileSchema = {

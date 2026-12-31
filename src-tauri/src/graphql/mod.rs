@@ -46,9 +46,9 @@ use crate::typiql_types::{
     PreviewCarChanged, ShakerChannelChanged, ShakerDspChannelChanged,
 };
 use crate::typiql_types::{
-    LedsDeviceProfileChanged, MonocoqueLedsDeviceChanged, MonocoqueShiftLightChanged,
-    MonocoqueSimWindDeviceChanged, ShiftLightProfileChanged, SimWindDeviceProfileChanged,
-    SoundDeviceProfileChanged,
+    LedsDeviceProfileChanged, MonocoqueLedsDeviceChanged, MonocoquePedalHapticChanged,
+    MonocoqueShiftLightChanged, MonocoqueSimWindDeviceChanged, PedalChannelChanged,
+    ShiftLightProfileChanged, SimWindDeviceProfileChanged, SoundDeviceProfileChanged,
 };
 use async_graphql::{Context, Object, SimpleObject, Subscription};
 use futures_util::stream::{select, select_all, Stream, StreamExt};
@@ -210,6 +210,8 @@ enum DashboardUpdateEvent {
     MonocoqueLedsDevice(MonocoqueLedsDeviceChanged),
     MonocoqueShiftLight(MonocoqueShiftLightChanged),
     MonocoqueSimWindDevice(MonocoqueSimWindDeviceChanged),
+    PedalChannel(PedalChannelChanged),
+    MonocoquePedalHaptic(MonocoquePedalHapticChanged),
     // The nav bar's sim/car/track status — see `TelemetryStatus`. Sent only
     // on change, so it needs no include flag either.
     TelemetryStatus(TelemetryStatus),
@@ -744,6 +746,12 @@ impl SubscriptionRoot {
                 .boxed(),
             TypiQLBroker::<MonocoqueSimWindDeviceChanged>::subscribe()
                 .map(DashboardUpdateEvent::MonocoqueSimWindDevice)
+                .boxed(),
+            TypiQLBroker::<PedalChannelChanged>::subscribe()
+                .map(DashboardUpdateEvent::PedalChannel)
+                .boxed(),
+            TypiQLBroker::<MonocoquePedalHapticChanged>::subscribe()
+                .map(DashboardUpdateEvent::MonocoquePedalHaptic)
                 .boxed(),
             telemetry_status_stream()
                 .map(DashboardUpdateEvent::TelemetryStatus)

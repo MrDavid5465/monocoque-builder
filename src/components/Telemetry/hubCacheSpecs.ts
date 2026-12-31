@@ -15,6 +15,7 @@ import { LFE_CHANNEL_CHANGED } from '../Shakers/lfeQueries';
 import { LEDS_CHANGED } from '../Shakers/LedsDevices/queries';
 import { SHIFT_LIGHT_CHANGED } from '../Shakers/ShiftLights/queries';
 import { SIM_WIND_CHANGED } from '../Shakers/SimWindDevices/queries';
+import { PEDAL_CHANNEL_CHANGED, PEDAL_HAPTIC_CHANGED } from '../Shakers/Pedals/queries';
 import { PROFILE_CHANGED as SOUND_DEVICE_PROFILE_CHANGED } from '../Shakers/Profiles/queries';
 import { PROFILE_CHANGED as LEDS_DEVICE_PROFILE_CHANGED } from '../LedsDevices/Profiles/queries';
 import { PROFILE_CHANGED as SHIFT_LIGHT_PROFILE_CHANGED } from '../ShiftLights/Profiles/queries';
@@ -119,6 +120,8 @@ export const HUB_CACHE_SYNCED_DOCS: readonly DocumentNode[] = [
   LEDS_CHANGED,
   SHIFT_LIGHT_CHANGED,
   SIM_WIND_CHANGED,
+  PEDAL_CHANNEL_CHANGED,
+  PEDAL_HAPTIC_CHANGED,
   SOUND_DEVICE_PROFILE_CHANGED,
   LEDS_DEVICE_PROFILE_CHANGED,
   SHIFT_LIGHT_PROFILE_CHANGED,

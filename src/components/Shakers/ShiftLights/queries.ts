@@ -9,11 +9,12 @@ export interface ShiftLightRec {
   config: string;
   devpath?: string | null;
   baud?: number | null;
+  gauge?: string | null;
   profileId?: string | null;
 }
 
 const name = { singular: 'MonocoqueShiftLight', plural: 'MonocoqueShiftLights' };
-const fields = `id deviceKind devid subtype granularity config devpath baud profileId`;
+const fields = `id deviceKind devid subtype granularity config devpath baud gauge profileId`;
 
 export const GET_SHIFT_LIGHTS = gql`query get${name.plural} { get${name.plural} { ${fields} } }`;
 export const CREATE_SHIFT_LIGHT = gql`mutation add${name.singular}($values: ${name.singular}Input!) { add${name.singular}(values: $values) { id } }`;

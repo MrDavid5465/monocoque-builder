@@ -32,6 +32,8 @@ export type LiveUpdateTypename =
   | 'MonocoqueLedsDeviceChanged'
   | 'MonocoqueShiftLightChanged'
   | 'MonocoqueSimWindDeviceChanged'
+  | 'PedalChannelChanged'
+  | 'MonocoquePedalHapticChanged'
   | 'TelemetryStatus';
 
 type Listener = (event: any) => void;

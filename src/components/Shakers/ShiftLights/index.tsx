@@ -6,6 +6,7 @@ import { confirmAsync } from '../../../lib/denim-fabric/shared/ConfirmDialog';
 import DetailsGrid from '../../../lib/typical-admin-fabric/lib/List';
 import { RowButtonConfig } from '../../../lib/typical-admin-fabric/lib/ListControls';
 import { DisplaySchema } from '../../../lib/typical-admin';
+import { useRowCommit } from '../../../lib/per-form/useRowCommit';
 import { GET_SHIFT_LIGHTS, CREATE_SHIFT_LIGHT, UPDATE_SHIFT_LIGHT, REMOVE_SHIFT_LIGHT, SHIFT_LIGHT_CHANGED, ShiftLightRec } from './queries';
 import { DEFAULT_SHIFT_LIGHT, DEFAULT_SERIAL_SHIFT_LIGHT } from '../../../mock/shiftLightMock';
 import { useMonocoqueExport } from '../useMonocoqueExport';
@@ -14,9 +15,10 @@ import { GET_SERIAL_DEVICES, SerialDeviceInfo } from '../serialDevicesQueries';
 
 interface Props { profileId?: string | null; }
 
-// One tiny per-form Form per cell, committing immediately on change (diffed
-// directly against the row's own current value — no Save button needed, no
-// skipFirst dance required since there's only ever one field in play here).
+// One tiny per-form Form per cell, committing immediately on change. The diff
+// is against the cell's own last commit (useRowCommit), not the row's stored
+// value: that one lags behind by a round trip, so typing a character and
+// deleting it at once looked like no change, and the typo stayed stored.
 // Same "form in a grid cell" pattern as ChannelHeader.tsx, just simpler:
 // these rows have no composite/related fields that need to share one Form.
 // The field's own label is left blank — the grid's column header (built
@@ -26,22 +28,40 @@ interface Props { profileId?: string | null; }
 const FieldCell: React.FC<{
   rowId: string; field: string; label: string; value: string | number;
   numeric?: boolean; onCommit: (v: string | number) => void;
-}> = ({ rowId, field, label, value, numeric, onCommit }) => (
-  <Form
+}> = ({ rowId, field, label, value, numeric, onCommit }) => {
+  const { handleChange } = useRowCommit<any>({
+    identity: rowId,
+    onCommit: next => onCommit(numeric ? Number(next[field]) : next[field]),
+  });
+  return <Form
     key={`${rowId}-${field}`}
     form={{ [field]: { label: '', placeholder: label } }}
     name={`${field}-${rowId}`}
     initialValues={{ [field]: value }}
-    onChange={(_: string, { clean }: any) => {
-      const next = numeric ? Number(clean[field]) : clean[field];
-      if (next !== value) onCommit(next);
-    }}
-  />
-);
+    onChange={(_: string, { clean }: any) => handleChange({ [field]: clean[field] })}
+  />;
+};
 
 const DEVICE_KIND_OPTIONS = [
   { text: 'USB Tachometer (Revburner)', value: 'usb' },
   { text: 'Serial Wheel (Moza etc.)', value: 'serial' },
+];
+
+// monocoque's own names for the wheel protocols it knows. A combobox, so a
+// name a newer monocoque adds can still be typed.
+const SUBTYPE_OPTIONS: Record<string, { text: string; value: string }[]> = {
+  usb: [{ text: 'Revburner', value: 'Revburner' }],
+  serial: [
+    { text: 'MozaWheel', value: 'MozaWheel' },
+    { text: 'MozaNew', value: 'MozaNew' },
+    { text: 'MozaR5', value: 'MozaR5' },
+    { text: 'MozaKSProWheel', value: 'MozaKSProWheel' },
+  ],
+};
+
+const GAUGE_OPTIONS = [
+  { text: 'Dark', value: 'none' },
+  { text: 'Fuel level', value: 'fuel' },
 ];
 
 // Same one-field-Form-per-cell pattern as FieldCell, but a select/combobox
@@ -58,17 +78,16 @@ const DEVICE_KIND_OPTIONS = [
 const PickerFieldCell: React.FC<{
   rowId: string; field: string; value: string; options: { text: string; value: string }[];
   type?: 'select' | 'combobox'; onCommit: (v: string) => void;
-}> = ({ rowId, field, value, options, type = 'select', onCommit }) => (
-  <Form
+}> = ({ rowId, field, value, options, type = 'select', onCommit }) => {
+  const { handleChange } = useRowCommit<any>({ identity: rowId, onCommit: next => onCommit(next[field]) });
+  return <Form
     key={`${field}-${rowId}`}
     form={{ [field]: { type, label: '', options } }}
     name={`${field}-${rowId}`}
     initialValues={{ [field]: value }}
-    onChange={(_: string, { clean }: any) => {
-      if (clean[field] !== value) onCommit(clean[field]);
-    }}
-  />
-);
+    onChange={(_: string, { clean }: any) => handleChange({ [field]: clean[field] })}
+  />;
+};
 
 const ShiftLights: React.FC<Props> = ({ profileId = null }) => {
   const theme = getTheme();
@@ -104,7 +123,12 @@ const ShiftLights: React.FC<Props> = ({ profileId = null }) => {
   const records = allRecords.filter(r => (r.profileId ?? null) === profileId);
 
   const handleAddUsb = () => create({ variables: { values: { ...DEFAULT_SHIFT_LIGHT, profileId } } });
-  const handleAddSerial = () => create({ variables: { values: { ...DEFAULT_SERIAL_SHIFT_LIGHT, profileId } } });
+  const handleAddSerial = () => create({ variables: { values: {
+    ...DEFAULT_SERIAL_SHIFT_LIGHT,
+    // The connected Moza base, if there is one: the default is only a guess.
+    devpath: serialDevices.find(d => /moza.*base/i.test(d.label))?.devpath ?? DEFAULT_SERIAL_SHIFT_LIGHT.devpath,
+    profileId,
+  } } });
   const handleRemove = async (r: ShiftLightRec) => {
     const ok = await confirmAsync(`Remove this shift light? This can't be undone.`, { danger: true, confirmText: 'Remove' });
     if (!ok) return;
@@ -136,7 +160,25 @@ const ShiftLights: React.FC<Props> = ({ profileId = null }) => {
           onCommit={v => update({ variables: { id: values.id, update: { devid: v } } })} />
       ),
     },
-    subtype: field('subtype', 'Subtype'),
+    subtype: {
+      label: 'Subtype',
+      options: { minWidth: 160, maxWidth: 200 },
+      onRender: ({ values }: { values: ShiftLightRec }) => (
+        <PickerFieldCell rowId={values.id} field="subtype" type="combobox" value={values.subtype}
+          options={SUBTYPE_OPTIONS[values.deviceKind] ?? []}
+          onCommit={v => update({ variables: { id: values.id, update: { subtype: v } } })} />
+      ),
+    },
+    gauge: {
+      label: 'Below shift point',
+      options: { minWidth: 140, maxWidth: 160 },
+      onRender: ({ values }: { values: ShiftLightRec }) => (
+        values.deviceKind === 'serial' && values.subtype === 'MozaWheel'
+          ? <PickerFieldCell rowId={values.id} field="gauge" value={values.gauge ?? 'none'} options={GAUGE_OPTIONS}
+              onCommit={v => update({ variables: { id: values.id, update: { gauge: v } } })} />
+          : null
+      ),
+    },
     granularity: field('granularity', 'Granularity', true),
     devpath: {
       label: 'Device Path (Serial)',
@@ -169,8 +211,9 @@ const ShiftLights: React.FC<Props> = ({ profileId = null }) => {
       )}
       <div style={{ fontSize: '0.75em', opacity: 0.5, marginBottom: 8 }}>
         USB Tachometer rows use Device ID/Subtype/Granularity/Config. Serial Wheel rows (e.g. Moza)
-        use Subtype ("MozaR5", "MozaNew", or "MozaKSProWheel") + Device Path + Baud — try each
-        subtype against your hardware's actual serial device path.
+        use Subtype + Device Path + Baud: start with "MozaWheel" and the base's path, and try the others
+        only if it doesn't light up. MozaWheel can also show the fuel level below the shift point, in sims
+        that report it (in Galactic Racer that is the afterburner).
       </div>
       <DetailsGrid
         name="ShiftLights"

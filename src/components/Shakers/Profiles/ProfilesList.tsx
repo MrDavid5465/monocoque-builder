@@ -13,6 +13,7 @@ import { ShakerRec, EFFECT_LABELS } from '../EffectRow';
 import {
   GET_SHAKER_CHANNELS, ADD_SHAKER_CHANNEL, REMOVE_SHAKER_CHANNEL, SHAKER_CHANNEL_CHANGED, ShakerChannel,
 } from '../channelQueries';
+import { usePedals } from '../Pedals/usePedals';
 
 // A minimal custom `list` component for the Profiles admin route — replaces
 // the default ReactiveAdmin list so a "Load" action (clone a saved
@@ -39,6 +40,8 @@ const ProfilesList: React.FC<{ dispatcher?: any; name?: any; schemaDefinition?: 
   useHubCacheSync(SHAKER_CHANNEL_CHANGED);
   const [addChannel] = useMutation(ADD_SHAKER_CHANNEL, { refetchQueries: [{ query: GET_SHAKER_CHANNELS }] });
   const [removeChannel] = useMutation(REMOVE_SHAKER_CHANNEL, { refetchQueries: [{ query: GET_SHAKER_CHANNELS }] });
+
+  const pedals = usePedals(null);
 
   const profiles: SoundDeviceProfile[] = (profilesData as any)?.getSoundDeviceProfiles ?? [];
   const allDevices: ShakerRec[] = (devicesData as any)?.getMonocoqueSoundDevices ?? [];
@@ -70,11 +73,19 @@ const ProfilesList: React.FC<{ dispatcher?: any; name?: any; schemaDefinition?: 
     // A profile with no ShakerChannel rows of its own has nothing to load
     // (its effect rows, if any, are orphaned and can't be attached to
     // anything) — bail out before wiping the live set for no benefit.
-    if (profileChannels.length === 0) {
+    if (profileChannels.length === 0 && !pedals.has(profile.id)) {
       await confirmAsync(
         `"${profile.name}" has no channels saved — nothing to load.`,
         { confirmText: 'OK' },
       );
+      return;
+    }
+
+    // As ShakerMatrix's cloneIntoLive: a profile replaces only the kinds of
+    // rows it has.
+    if (pedals.has(profile.id)) await pedals.clone(profile.id, null);
+    if (profileChannels.length === 0) {
+      localStorage.setItem('shaker_active_profile', JSON.stringify({ id: profile.id, name: profile.name }));
       return;
     }
 

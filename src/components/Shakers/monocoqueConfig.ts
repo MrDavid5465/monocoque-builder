@@ -3,6 +3,7 @@ import { ShakerChannel } from './channelQueries';
 import { ShiftLightRec } from './ShiftLights/queries';
 import { LedsDeviceRec } from './LedsDevices/queries';
 import { SimWindDeviceRec } from './SimWindDevices/queries';
+import { PedalChannel, PedalHapticRec } from './Pedals/queries';
 
 // monocoque reads its *entire* hardware setup from one config file, one
 // shared `devices = (...)` array (confirmed against
@@ -11,7 +12,7 @@ import { SimWindDeviceRec } from './SimWindDevices/queries';
 // type). Writing only this app's own device category's blocks would
 // silently delete every other category the last export wrote — every
 // exporter (Shakers/ShiftLights/LedsDevices/SimWindDevices) must therefore
-// always assemble ALL FOUR categories' blocks and write the combined file,
+// always assemble ALL FIVE categories' blocks and write the combined file,
 // regardless of which page's "Export to Config" button was clicked.
 
 // PipeWire node names can't safely contain arbitrary devid characters
@@ -86,6 +87,9 @@ export function buildShiftLightBlocks(records: ShiftLightRec[]): string[] {
         `            subtype      = "${r.subtype}";`,
         `            devpath      = "${r.devpath ?? ''}";`,
         `            baud         = ${r.baud ?? 115200};`,
+        // MozaWheel's own option; other subtypes ignore unknown keys, but
+        // never write one they don't have.
+        ...(r.subtype === 'MozaWheel' && r.gauge === 'fuel' ? [`            gauge        = "fuel";`] : []),
       ];
       return `        {\n${lines.join('\n')}\n        }`;
     }
@@ -117,6 +121,35 @@ export function buildLedsDeviceBlocks(records: LedsDeviceRec[]): string[] {
   });
 }
 
+// Moza's pedal haptic module: one block per effect per pedal (monocoque's
+// moza_s12.c). `tyre` must be present for the tyre effects, see
+// buildSoundDeviceBlocks; a pedal has no corner, so it is always all four.
+export function buildPedalHapticBlocks(records: PedalHapticRec[], channels: PedalChannel[]): string[] {
+  const channelsById = new Map(channels.map(c => [c.id, c]));
+  return records.flatMap(r => {
+    const channel = channelsById.get(r.channelId);
+    if (!channel) return [];
+    const effect = r.effect.toLowerCase();
+    const grows = r.amplitudeMax > r.amplitude && effect !== 'engine' && effect !== 'gear';
+    const lines = [
+      `            device       = "Serial";`,
+      `            type         = "Haptic";`,
+      `            subtype      = "MozaS12";`,
+      `            devpath      = "${channel.devpath}";`,
+      `            pedal        = "${channel.pedal}";`,
+      `            effect       = "${r.effect}";`,
+      ...(TYRE_EFFECTS.has(effect) ? [`            tyre         = "AllFour";`] : []),
+      // The Engine effect sweeps the module's whole range when no frequency
+      // is given.
+      ...(effect !== 'engine' ? [`            frequency    = ${r.frequency};`] : []),
+      `            amplitude    = ${r.amplitude};`,
+      `            modulation   = "${grows ? 'amplify' : 'none'}";`,
+      ...(grows ? [`            amplitudeMax = ${r.amplitudeMax};`] : []),
+    ];
+    return `        {\n${lines.join('\n')}\n        }`;
+  });
+}
+
 export function buildSimWindDeviceBlocks(records: SimWindDeviceRec[]): string[] {
   return records.map(r => {
     const lines = [
@@ -142,6 +175,8 @@ export interface MonocoqueDeviceSets {
   shiftLights: ShiftLightRec[];
   ledsDevices: LedsDeviceRec[];
   simWindDevices: SimWindDeviceRec[];
+  pedalChannels: PedalChannel[];
+  pedalHaptics: PedalHapticRec[];
 }
 
 // The single combined config text every "Export to Config" button in this
@@ -153,6 +188,7 @@ export function buildFullMonocoqueConfig(sets: MonocoqueDeviceSets): string {
     ...buildShiftLightBlocks(sets.shiftLights),
     ...buildLedsDeviceBlocks(sets.ledsDevices),
     ...buildSimWindDeviceBlocks(sets.simWindDevices),
+    ...buildPedalHapticBlocks(sets.pedalHaptics, sets.pedalChannels),
   ];
   return wrapMonocoqueConfigBlocks(blocks);
 }

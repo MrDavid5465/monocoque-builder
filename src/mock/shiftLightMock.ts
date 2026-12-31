@@ -17,10 +17,11 @@ export const DEFAULT_SHIFT_LIGHT = {
 export const DEFAULT_SERIAL_SHIFT_LIGHT = {
   deviceKind: 'serial',
   devid: '',
-  subtype: 'MozaR5',
+  subtype: 'MozaWheel',
   granularity: 1,
   config: '',
   devpath: '/dev/ttyACM0',
   baud: 115200,
+  gauge: 'none',
   profileId: null as string | null,
 };

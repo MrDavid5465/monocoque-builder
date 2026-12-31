@@ -288,6 +288,44 @@ pub struct MonocoqueShiftLight {
     pub config: String,
     pub devpath: Option<String>,
     pub baud: Option<u32>,
+    /// What the strip shows while the shift lights are dark: "fuel", or
+    /// None/"none" for nothing. Only the "MozaWheel" subtype has it.
+    pub gauge: Option<String>,
+    pub profile_id: Option<String>,
+}
+
+/// One pedal with a haptic motor, on a Moza pedal haptic module's own USB
+/// port. A row of the Shakers grid, next to the ShakerChannel ones.
+#[typiql_type]
+pub struct PedalChannel {
+    #[typiql(key)]
+    pub id: String,
+    pub devpath: String,
+    /// "throttle", "brake" or "clutch".
+    pub pedal: String,
+    /// The same profiles as ShakerChannel's (SoundDeviceProfile).
+    pub profile_id: Option<String>,
+}
+
+/// One vibration effect on one PedalChannel, exported as monocoque's
+/// `device = "Serial"; type = "Haptic"; subtype = "MozaS12"`. The module plays
+/// every effect of a pedal on a slot of its own, so they can overlap.
+#[typiql_type]
+pub struct MonocoquePedalHaptic {
+    #[typiql(key)]
+    pub id: String,
+    /// PedalChannel.id.
+    pub channel_id: String,
+    /// Same names as MonocoqueSoundDevice.effect.
+    pub effect: String,
+    /// 10-100 Hz, the range the module accepts. Unused by the Engine effect,
+    /// which follows rpm across that whole range.
+    pub frequency: u32,
+    /// Percent of the motor's full strength when the effect starts.
+    pub amplitude: u32,
+    /// Percent at the effect's strongest. The strength is fixed when this is
+    /// not above `amplitude`. Unused by Engine and Gear.
+    pub amplitude_max: u32,
     pub profile_id: Option<String>,
 }
 
@@ -790,6 +828,7 @@ typiql_schema!(
     MonocoqueLedsDevice, LedsDeviceProfile,
     MonocoqueShiftLight, ShiftLightProfile,
     MonocoqueSimWindDevice, SimWindDeviceProfile,
+    PedalChannel, MonocoquePedalHaptic,
     DashTemplate, ConnectedClient, DashGroup, KnownCar, KnownTrack, DeviceDefault,
     Car, File, NightMode, CarDashPan, PreviewCar, DashboardEntry, Recording, RecordingFrame, TrackLocation, Log;
     AppConfigQuery, DashboardFileSyncQuery, BuiltinTemplatesQuery, CarPhotoSyncQuery, CarCaptureQuery, AcTelemetryQuery, ShakerDspQuery, TrackGeocodeQuery, QueryRoot;

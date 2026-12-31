@@ -27,11 +27,17 @@ import { ADD_PROFILE, GET_PROFILES, SoundDeviceProfile } from './Profiles/querie
 import { GET_SHIFT_LIGHTS, ShiftLightRec } from './ShiftLights/queries';
 import { GET_LEDS, LedsDeviceRec } from './LedsDevices/queries';
 import { GET_SIM_WINDS, SimWindDeviceRec } from './SimWindDevices/queries';
+import { GET_PEDAL_CHANNELS, GET_PEDAL_HAPTICS, PedalChannel, PedalHapticRec } from './Pedals/queries';
+import { usePedals } from './Pedals/usePedals';
+import { PedalEffectCell, PedalHeader } from './Pedals/cells';
 import { buildSoundDeviceBlocks, buildFullMonocoqueConfig, wrapMonocoqueConfigBlocks } from './monocoqueConfig';
 import DetailsGrid from '../../lib/typical-admin-fabric/lib/List';
 import { DisplaySchema } from '../../lib/typical-admin';
 
 const TYRE_ORDER = ['FrontLeft', 'FrontRight', 'RearLeft', 'RearRight', 'Front', 'Rear', 'Left', 'Right', 'All'];
+
+// The grid's rows: shaker channels first, then the pedals.
+type GridRow = { id: string; channel?: ShakerChannel; pedal?: PedalChannel };
 
 export type { ShakerRec };
 
@@ -101,6 +107,10 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
     [allRecords, profileId],
   );
 
+  // Pedals with haptic motors: more rows of the same grid, in the same
+  // profiles.
+  const pedals = usePedals(profileId);
+
   const [addRec] = useMutation(CREATE_ITEM, { refetchQueries: [{ query: GET_ITEMS }] });
   const [updateRec] = useMutation(UPDATE_ITEM);
   const [removeRec] = useMutation(REMOVE_ITEM, { refetchQueries: [{ query: GET_ITEMS }] });
@@ -145,12 +155,14 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
   // category's live rows too, not just this page's own Sound devices (see
   // monocoqueConfig.ts's doc comment). Deliberately plain useQuery, not
   // kept live from the hub: nothing on this page shows them. handleExport
-  // explicitly refetches all three right before building the combined
+  // explicitly refetches all of them right before building the combined
   // config instead, so a stale cache (e.g. edited on another page in another
   // tab) can't silently drop a device from the exported file.
   const { refetch: refetchShiftLights } = useQuery(GET_SHIFT_LIGHTS);
   const { refetch: refetchLeds } = useQuery(GET_LEDS);
   const { refetch: refetchSimWind } = useQuery(GET_SIM_WINDS);
+  const { refetch: refetchPedalChannels } = useQuery(GET_PEDAL_CHANNELS);
+  const { refetch: refetchPedalHaptics } = useQuery(GET_PEDAL_HAPTICS);
 
   const dspEnabled: boolean = (myData as any)?.my?.settings?.shakerDspEnabled ?? false;
   const audioSinks: AudioSinkInfo[] = (sinksData as any)?.getAudioSinks ?? [];
@@ -459,7 +471,9 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
   const handleExport = async () => {
     setExportStatus('Exporting…');
     try {
-      const [shiftLightsRes, ledsRes, simWindRes] = await Promise.all([refetchShiftLights(), refetchLeds(), refetchSimWind()]);
+      const [shiftLightsRes, ledsRes, simWindRes, pedalChannelsRes, pedalHapticsRes] = await Promise.all([
+        refetchShiftLights(), refetchLeds(), refetchSimWind(), refetchPedalChannels(), refetchPedalHaptics(),
+      ]);
       const config = buildFullMonocoqueConfig({
         shakerRecords: records,
         shakerChannels,
@@ -467,6 +481,8 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
         shiftLights: ((shiftLightsRes.data as any)?.getMonocoqueShiftLights ?? []).filter((r: ShiftLightRec) => (r.profileId ?? null) === null),
         ledsDevices: ((ledsRes.data as any)?.getMonocoqueLedsDevices ?? []).filter((r: LedsDeviceRec) => (r.profileId ?? null) === null),
         simWindDevices: ((simWindRes.data as any)?.getMonocoqueSimWindDevices ?? []).filter((r: SimWindDeviceRec) => (r.profileId ?? null) === null),
+        pedalChannels: ((pedalChannelsRes.data as any)?.getPedalChannels ?? []).filter((r: PedalChannel) => (r.profileId ?? null) === null),
+        pedalHaptics: ((pedalHapticsRes.data as any)?.getMonocoquePedalHaptics ?? []).filter((r: PedalHapticRec) => (r.profileId ?? null) === null),
       });
       await writeConfig({ variables: { config } });
       setExportStatus('Exported.');
@@ -501,7 +517,17 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
       label: 'Channel',
       options: { minWidth: 220, maxWidth: 260 },
       onRender: ({ values }) => {
-        const ch: ShakerChannel = values;
+        const { channel, pedal }: GridRow = values;
+        if (pedal) {
+          return (
+            <PedalHeader
+              channel={pedal}
+              serialDevices={pedals.serialDevices}
+              onChange={change => pedals.update(pedal, change)}
+            />
+          );
+        }
+        const ch = channel!;
         return (
           <ChannelHeader
             channel={ch}
@@ -518,7 +544,19 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
         label: EFFECT_LABELS[eff],
         options: { minWidth: 200, maxWidth: 320 },
         onRender: ({ values }) => {
-          const ch: ShakerChannel = values;
+          const { channel, pedal }: GridRow = values;
+          if (pedal) {
+            const haptic = pedals.hapticFor(pedal, eff);
+            return (
+              <PedalEffectCell
+                effect={eff}
+                rec={haptic}
+                onToggle={() => pedals.toggleEffect(pedal, eff)}
+                onUpdate={change => haptic && pedals.updateEffect(haptic, change)}
+              />
+            );
+          }
+          const ch = channel!;
           const rec = matrix[eff]?.[ch.id] ?? null;
           return (
             <EffectRow
@@ -538,7 +576,10 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
       label: 'LFE',
       options: { minWidth: 200, maxWidth: 320 },
       onRender: ({ values }) => {
-        const ch: ShakerChannel = values;
+        const { channel }: GridRow = values;
+        // LFE is sound; a pedal motor can't play it.
+        if (!channel) return null;
+        const ch = channel;
         const lfeChannel = lfeChannelsByChannelId.get(ch.id) ?? null;
         return (
           <LfeRow
@@ -626,6 +667,7 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
         },
       });
     }));
+    await pedals.clone(null, profileId);
   };
 
   // Inverse direction — clones `profile`'s channels + effect rows into the
@@ -636,7 +678,10 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
   const cloneIntoLive = async (profile: SoundDeviceProfile) => {
     const profileDevices = allRecords.filter(r => r.profileId === profile.id);
     const profileChannels = allShakerChannels.filter(c => c.profileId === profile.id);
-    if (profileChannels.length === 0) return; // nothing saved for this profile yet
+    // A profile saved before pedals existed has none, and must not take the
+    // live ones away.
+    if (pedals.has(profile.id)) await pedals.clone(profile.id, null);
+    if (profileChannels.length === 0) return; // no shakers saved for this profile yet
 
     await Promise.all(records.map(r => removeRec({ variables: { id: r.id } })));
     await Promise.all(shakerChannels.map(c => removeShakerChannel({ variables: { id: c.id } })));
@@ -722,6 +767,20 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
     sourceDevice: { type: 'select', label: 'LFE source device (monitored, requires DSP mode)', options: sinkSelectOptions },
     lpfOn: { type: 'checkbox', label: 'LFE LPF' },
     lpfHz: { type: 'slider', label: 'LFE LPF Hz', min: 20, max: 2000, step: 10 },
+  };
+
+  const rows: GridRow[] = [
+    ...sortedChannels.map(channel => ({ id: channel.id, channel })),
+    ...pedals.channels.map(pedal => ({ id: pedal.id, pedal })),
+  ];
+
+  const handleRemoveRow = async (row: GridRow) => {
+    if (!row.pedal) { await handleRemoveChannel(row.channel!); return; }
+    const ok = await confirmAsync(
+      `Remove this pedal and all its effects? This can't be undone.`,
+      { danger: true, confirmText: 'Remove Pedal' },
+    );
+    if (ok) await pedals.remove(row.pedal);
   };
 
   return (
@@ -814,25 +873,26 @@ const ShakerMatrix: React.FC<{ profileId?: string | null }> = ({ profileId = nul
         </div>
       )}
 
-      {sortedChannels.length === 0 && (
+      {rows.length === 0 && (
         <div style={{ padding: '0 0 12px', opacity: 0.5 }}>
-          No channels configured yet — click "Add Channel" (top-right of the grid) to get started.
+          No channels configured yet — click "Add" (top-right of the grid) for a shaker, or "Add Pedal" for a pedal with a motor.
         </div>
       )}
       <DetailsGrid
         name="ShakerChannels"
-        items={sortedChannels}
+        items={rows}
         schema={matrixSchema}
         columnSelectable
         storageKey="shaker-matrix-columns"
         alwaysVisibleColumns={['channel']}
         onAdd={handleAddChannel}
         customButtons={[
+          { key: 'addPedal', label: 'Add Pedal', icon: 'CirclePlus', onClick: pedals.add },
           { key: 'export', label: 'Export to Config', icon: 'CloudDownload', onClick: handleExport },
           { key: 'restart', label: 'Restart Monocoque', icon: 'Refresh', onClick: handleRestart },
         ]}
         rowButtons={[
-          { key: 'remove', label: 'Remove Channel', icon: 'Delete', danger: true, onClick: handleRemoveChannel },
+          { key: 'remove', label: 'Remove', icon: 'Delete', danger: true, onClick: handleRemoveRow },
         ]}
       />
     </div>
