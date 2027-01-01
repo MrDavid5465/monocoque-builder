@@ -21,6 +21,9 @@ form system on the frontend.
   optionally routes shaker audio through a live PipeWire DSP filter-chain
   (per-channel LPF + fader, one chain per physical output device) for
   real-time tuning without restarting anything.
+- **Game Controls** — plays a game with the rig as one virtual Xbox controller,
+  with force feedback for Star Wars: Galactic Racer
+  ([how to try it](docs/galactic-racer.md)).
 - **Telemetry admin** — car/photo management, dashboard groups, device
   routing, and template libraries, all backed by the same typiql schema.
 
