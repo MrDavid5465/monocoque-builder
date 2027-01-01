@@ -18,13 +18,13 @@ the normal Linux force feedback driver, but nobody has tried one.
 
 ## 1. Get the three branches
 
-Each repository has a branch called `feat/galactic-racer`. The builder expects
-typiql-rs next to it.
+Each repository has a branch called `feat/galactic-racer`. The builder also
+expects typiql-rs next to it, on the branch below: its `master` is too old.
 
 ```bash
 git clone --recursive -b feat/galactic-racer https://github.com/MrDavid5465/monocoque.git
 git clone -b feat/galactic-racer https://github.com/MrDavid5465/simapi.git
-git clone https://github.com/MrDavid5465/typiql-rs.git
+git clone -b feat/typiql-csharp-parity https://github.com/MrDavid5465/typiql-rs.git
 git clone --recursive -b feat/galactic-racer https://github.com/MrDavid5465/monocoque-builder.git
 ```
 
