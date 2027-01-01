@@ -52,11 +52,12 @@ Controls work without it. Force feedback, shakers and lights need it.
    `steamapps/common/STAR WARS Galactic Racer/Griffin/Binaries/Win64`.
 3. Copy `src-tauri/game-controls/telemetry/GalacticRacerShm` into `ue4ss/Mods`
    there.
-4. Start a race and check that frames arrive:
+4. In Steam, set the game's launch options to
+   `WINEDLLOVERRIDES="dwmapi=n,b" %command%`, so Proton loads the mod.
+5. Start a race and check that frames arrive:
    `python3 src-tauri/game-controls/telemetry/watch.py`
 
-If nothing arrives, try `WINEDLLOVERRIDES="dwmapi=n,b" %command%` as the game's
-launch option in Steam. To remove the mod, delete `dwmapi.dll` and `ue4ss`.
+To remove the mod, delete `dwmapi.dll` and `ue4ss`, and clear the launch option.
 
 The mod only reads from the game. It changes what the game loads, though, so
 use it at your own risk online.
@@ -87,6 +88,13 @@ The first build compiles DuckDB and takes a while.
   suspension, drifting as tyre slip, hard braking as tyre lock.
 - **Moza shift lights** show how hot the ramjet is, and can show what is left of
   the afterburner. **Moza pedal motors** are set on the Shakers page.
+
+## The game ignores the wheel
+
+If the Game Controls page shows your last input but the game does not react,
+Steam Input is probably in between. In Steam, open the game's Properties,
+Controller, and choose **Disable Steam Input**, then restart the game. Switch
+other gamepads on after the game has started.
 
 ## Credits
 
