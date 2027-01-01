@@ -16,33 +16,22 @@ the normal Linux force feedback driver, but nobody has tried one.
 | Telemetry for shakers, lights and dashboards | `simd`, from simapi |
 | Shakers, Moza shift lights, Moza pedal motors | monocoque |
 
-## 1. Get the three branches
+## 1. Install the three programs
 
-Each repository has a branch called `feat/galactic-racer`. The builder also
-expects typiql-rs next to it, on the branch below: its `master` is too old.
+Each has beta packages. Take the newest release marked **Pre-release**:
 
-```bash
-git clone --recursive -b feat/galactic-racer https://github.com/MrDavid5465/monocoque.git
-git clone -b feat/galactic-racer https://github.com/MrDavid5465/simapi.git
-git clone -b feat/typiql-csharp-parity https://github.com/MrDavid5465/typiql-rs.git
-git clone --recursive -b feat/galactic-racer https://github.com/MrDavid5465/monocoque-builder.git
-```
+- [monocoque-builder](https://github.com/MrDavid5465/monocoque-builder/releases),
+  and `galactic-racer-mods.zip` from the same page
+- [monocoque](https://github.com/MrDavid5465/monocoque/releases)
+- [simd](https://github.com/MrDavid5465/simapi/releases)
 
-To update later: `git pull && git submodule update --init --recursive`.
+On an immutable system such as Bazzite, take the `.flatpak` files and run
+`flatpak install --user <file>` for each. Otherwise take the `.deb`, `.rpm` or
+AppImage. They replace an installed stable version of the same program.
 
-## 2. Build simd and monocoque
+If a page has no pre-release yet, [build from source](#build-from-source).
 
-Install the packages listed in monocoque's README first.
-
-```bash
-cmake -S simapi -B simapi/build && cmake --build simapi/build
-cmake -S monocoque -B monocoque/build && cmake --build monocoque/build
-```
-
-Stop any other copy of `simd` and `monocoque` first. simd reads
-`~/.config/simd/simd.config`; a starting point is `simapi/simd/conf/simd.config`.
-
-## 3. Install the telemetry mod
+## 2. Install the game mods
 
 Controls work without it. Force feedback, shakers and lights need it.
 
@@ -50,33 +39,22 @@ Controls work without it. Force feedback, shakers and lights need it.
    page on Nexus Mods (V0.9.5 is the version tested).
 2. Put its `dwmapi.dll` and `ue4ss` folder next to `SWGR-Win64-Shipping.exe`, in
    `steamapps/common/STAR WARS Galactic Racer/Griffin/Binaries/Win64`.
-3. Copy `src-tauri/game-controls/telemetry/GalacticRacerShm` into `ue4ss/Mods`
-   there.
+3. Unpack `galactic-racer-mods.zip` into `ue4ss/Mods` there. From source: copy
+   the two `GalacticRacer...` folders in `src-tauri/game-controls/telemetry`.
 4. In Steam, set the game's launch options to
    `WINEDLLOVERRIDES="dwmapi=n,b" %command%`, so Proton loads the mod.
-5. Start a race and check that frames arrive:
-   `python3 src-tauri/game-controls/telemetry/watch.py`
+5. Start a race. With an entry set up (step 3), the Game Controls page then shows
+   the force feedback as "driving".
 
 To remove the mod, delete `dwmapi.dll` and `ue4ss`, and clear the launch option.
 
-The mod only reads from the game. It changes what the game loads, though, so
-use it at your own risk online.
+`GalacticRacerShm` is the telemetry, and only reads from the game.
+`GalacticRacerCamera` is optional: it keeps the camera view you chose when you
+change vehicle. Leave its folder out if you don't want it.
 
-## 4. Start the builder
+UE4SS changes what the game loads, so use it at your own risk online.
 
-A development build starts only the programs it is told about:
-
-```bash
-cd monocoque-builder
-npm install
-export MONOCOQUE_BUILDER_SIMD_DEV_COMMAND="$PWD/../simapi/build/simd/simd"
-export MONOCOQUE_BUILDER_MONOCOQUE_DEV_COMMAND="$PWD/../monocoque/build/monocoque play"
-npm run tauri dev
-```
-
-The first build compiles DuckDB and takes a while.
-
-## 5. Set it up
+## 3. Set it up
 
 - **Game Controls**: add an entry for the game, run the wizard to bind each
   control, and switch the entry on before starting the game. It needs `python3`
@@ -95,6 +73,46 @@ If the Game Controls page shows your last input but the game does not react,
 Steam Input is probably in between. In Steam, open the game's Properties,
 Controller, and choose **Disable Steam Input**, then restart the game. Switch
 other gamepads on after the game has started.
+
+## Build from source
+
+Each repository has a branch called `feat/galactic-racer`. The builder also
+expects typiql-rs next to it, on the branch below: its `master` is too old.
+
+```bash
+git clone --recursive -b feat/galactic-racer https://github.com/MrDavid5465/monocoque.git
+git clone -b feat/galactic-racer https://github.com/MrDavid5465/simapi.git
+git clone -b feat/typiql-csharp-parity https://github.com/MrDavid5465/typiql-rs.git
+git clone --recursive -b feat/galactic-racer https://github.com/MrDavid5465/monocoque-builder.git
+```
+
+To update later: `git pull && git submodule update --init --recursive`.
+
+### simd and monocoque
+
+Install the packages listed in monocoque's README first.
+
+```bash
+cmake -S simapi -B simapi/build && cmake --build simapi/build
+cmake -S monocoque -B monocoque/build && cmake --build monocoque/build
+```
+
+Stop any other copy of `simd` and `monocoque` first. simd reads
+`~/.config/simd/simd.config`; a starting point is `simapi/simd/conf/simd.config`.
+
+### The builder
+
+A development build starts only the programs it is told about:
+
+```bash
+cd monocoque-builder
+npm install
+export MONOCOQUE_BUILDER_SIMD_DEV_COMMAND="$PWD/../simapi/build/simd/simd"
+export MONOCOQUE_BUILDER_MONOCOQUE_DEV_COMMAND="$PWD/../monocoque/build/monocoque play"
+npm run tauri dev
+```
+
+The first build compiles DuckDB and takes a while.
 
 ## Credits
 

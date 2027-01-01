@@ -148,11 +148,11 @@ modules:
       # TS2307 "Cannot find module '../per-form'" and friends.
       - type: git
         url: https://github.com/MrDavid5465/per-form.git
-        commit: 27f5beabb6bfd2fb672184cd40a799174511f295
+        commit: 9554cec7d8bd870483482975f8bfaf0b45799ec1
         dest: src/monocoque-builder/src/lib/per-form
       - type: git
         url: https://github.com/MrDavid5465/typical-admin-fabric.git
-        commit: abcb5c78c9f05f54824fdea8a97948278f09649a
+        commit: 814e7ede90fa4822b69d9335d6e984e56b6836c4
         dest: src/monocoque-builder/src/lib/typical-admin-fabric
       - type: git
         url: https://github.com/MrDavid5465/typical-admin.git
@@ -164,11 +164,11 @@ modules:
         dest: src/monocoque-builder/src/lib/denim
       - type: git
         url: https://github.com/MrDavid5465/denim-fabric.git
-        commit: d40738cd9fe1e758f3f717f9967e1b7c073e32b2
+        commit: 88a41ee4220bf7ab5324c7363a010af7014c5604
         dest: src/monocoque-builder/src/lib/denim-fabric
       - type: git
         url: https://github.com/MrDavid5465/denim-fabric-sidebar.git
-        commit: c6fbc66c81b10d4fc0a16597cc7a3214f677582f
+        commit: 78c1dc3431ced0a93edc4634537a34fdd8c70e83
         dest: src/monocoque-builder/src/lib/denim-fabric-sidebar
       - type: archive
         url: https://github.com/duckdb/duckdb/releases/download/v1.5.5/libduckdb-linux-amd64.zip

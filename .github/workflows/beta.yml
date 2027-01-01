@@ -1,0 +1,93 @@
+name: Beta release
+
+# A tag such as v0.5.0-beta.1, on any branch, builds every package and publishes them as a GitHub pre-release: for
+# people who want to try work that is not on master yet. release-please and its changelog are not involved.
+# Pushing to a ci/** branch does the same builds without publishing anything (the packages are on the run's page).
+on:
+  push:
+    tags: ['v*-beta.*']
+    branches: ['ci/**']
+
+permissions:
+  contents: read
+
+jobs:
+  bundles:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: monocoque-builder
+          submodules: recursive
+      - uses: actions/checkout@v4
+        with:
+          repository: MrDavid5465/typiql-rs
+          # feat/typiql-csharp-parity: master lacks the stored log type
+          ref: 3c03b6faa540a0ca5e96aa44b7ccd361bd23ad12
+          path: typiql-rs
+
+      - name: Install Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
+            libayatana-appindicator3-dev patchelf build-essential curl wget file \
+            libxdo-dev libssl-dev rpm zip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: monocoque-builder/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: monocoque-builder/src-tauri -> target
+
+      - name: Build the .deb, .rpm and AppImage
+        working-directory: monocoque-builder
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+          # the tag; a ci/** run has none
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-beta.0' }}
+        run: |
+          npm ci
+          npx tauri build --bundles deb,rpm,appimage --config "{\"version\":\"${VERSION#v}\"}"
+          mkdir -p ../out
+          find src-tauri/target/release/bundle -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -exec cp -v {} ../out/ \;
+          test "$(find ../out -type f | wc -l)" = 3
+
+      - name: Zip the game mods
+        working-directory: monocoque-builder/src-tauri/game-controls/telemetry
+        run: zip -r "$GITHUB_WORKSPACE/out/galactic-racer-mods.zip" GalacticRacerShm GalacticRacerCamera LICENSE.upstream
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundles
+          path: out/*
+          if-no-files-found: error
+
+  flatpak:
+    uses: ./.github/workflows/flatpak.yml
+    permissions:
+      contents: write     # what flatpak.yml asks for; for a beta it publishes nothing itself
+
+  publish:
+    needs: [bundles, flatpak]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -la out
+          test -f out/monocoque-builder.flatpak
+          gh release create "$TAG" out/* --verify-tag --prerelease --title "$TAG" --notes-file docs/beta-notes.md

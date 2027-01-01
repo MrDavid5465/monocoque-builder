@@ -46,6 +46,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: MrDavid5465/typiql-rs
+          # feat/typiql-csharp-parity: master lacks the stored log type
+          ref: 3c03b6faa540a0ca5e96aa44b7ccd361bd23ad12
           path: typiql-rs
 
       - name: Install Linux build deps
