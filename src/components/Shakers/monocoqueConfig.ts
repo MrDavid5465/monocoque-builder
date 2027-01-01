@@ -154,7 +154,9 @@ export function buildPedalHapticBlocks(records: PedalHapticRec[], channels: Peda
         `            inputreleased = ${channel.inputReleased};`,
         `            inputpressed = ${channel.inputPressed};`,
         `            bitepoint    = ${r.bitePoint ?? 30};`,
-        `            bitewidth    = ${r.biteWidth ?? 10};`,
+        `            bitewidth    = ${r.biteWidth ?? 20};`,
+        // Read more often than the usual 60 times a second, so a quick press ramps too.
+        `            fps          = 100;`,
       ] : []),
     ];
     return `        {\n${lines.join('\n')}\n        }`;

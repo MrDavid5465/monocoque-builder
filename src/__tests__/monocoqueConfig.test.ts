@@ -55,7 +55,7 @@ describe('pedal haptics in the monocoque config', () => {
     const s = settings(buildPedalHapticBlocks([bite], known)[0]);
     expect(s).toMatchObject({
       pedal: '"clutch"', effect: '"bitepoint"', modulation: '"none"', input: '"/dev/input/by-id/pedals"',
-      inputaxis: '5', inputreleased: '1000', inputpressed: '0', bitepoint: '35', bitewidth: '12',
+      inputaxis: '5', inputreleased: '1000', inputpressed: '0', bitepoint: '35', bitewidth: '12', fps: '100',
     });
     expect(s).not.toHaveProperty('tyre');
     expect(buildPedalHapticBlocks([bite], [{ ...known[0], pedal: 'brake' }])).toEqual([]);

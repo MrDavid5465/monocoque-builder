@@ -18,11 +18,11 @@ export const PEDAL_DEFAULT_EFFECT: Record<string, string> = {
 
 // Deliberately gentle: the motor sits under a foot, and a first try should
 // not startle.
-export const DEFAULT_PEDAL_HAPTIC = { frequency: 40, amplitude: 20, amplitudeMax: 40 };
+export const DEFAULT_PEDAL_HAPTIC = { frequency: 40, amplitude: 12, amplitudeMax: 25 };
 
 // Only a clutch has one. It is read from the pedal, not from the sim.
 export const BITE_POINT = 'bitepoint';
-export const DEFAULT_BITE_POINT = { ...DEFAULT_PEDAL_HAPTIC, amplitude: 30, amplitudeMax: 30, bitePoint: 30, biteWidth: 10 };
+export const DEFAULT_BITE_POINT = { ...DEFAULT_PEDAL_HAPTIC, amplitude: 70, amplitudeMax: 70, bitePoint: 30, biteWidth: 20 };
 
 // What the module's USB port is called in /dev/serial/by-id.
 const MODULE_LABEL = /pedal.*haptic/i;
