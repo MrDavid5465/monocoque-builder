@@ -24,6 +24,7 @@ Each has beta packages. Take the newest release marked **Pre-release**:
   and `galactic-racer-mods.zip` from the same page
 - [monocoque](https://github.com/MrDavid5465/monocoque/releases)
 - [simd](https://github.com/MrDavid5465/simapi/releases)
+  (as `.deb` or `.rpm`: install `libsimapi` and `simd` together)
 
 On an immutable system such as Bazzite, take the `.flatpak` files and run
 `flatpak install --user <file>` for each. Otherwise take the `.deb`, `.rpm` or
