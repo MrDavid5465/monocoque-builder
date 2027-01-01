@@ -21,7 +21,7 @@ impl HuenicornMutation {
 
     /// Flags the stop as user-initiated (see `huenicorn::MANUAL_STOP`) before
     /// performing it — otherwise `run_sim_watcher`'s level check would just
-    /// start huenicorn again on its next tick while the sim is still Active.
+    /// start huenicorn again on its next tick while the game is still open.
     async fn stop_huenicorn(&self, _ctx: &Context<'_>) -> GqlResult<bool> {
         huenicorn::set_manually_stopped(true);
         huenicorn::stop_huenicorn().map_err(async_graphql::Error::new)?;

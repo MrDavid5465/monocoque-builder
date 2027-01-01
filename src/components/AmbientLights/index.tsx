@@ -283,7 +283,7 @@ const AmbientLightsMain: React.FC = () => {
     : currentColors[0];
 
   const settingsSchema = {
-    huenicornEnabled: { type: 'checkbox', label: 'Auto-launch when driving' },
+    huenicornEnabled: { type: 'checkbox', label: 'Run by itself while a game is on (Assetto Corsa: while driving)' },
     // Drives the 360° viewer's soft-light blend opacity — not a raw 1:1
     // opacity, it's scaled by night/spike conditions in Photo360Viewer's
     // render loop (0.3 here lands at ~15% opacity in daylight).

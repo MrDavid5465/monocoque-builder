@@ -116,8 +116,8 @@ pub struct GqlAppSettings {
     /// None = bypassed. Global (not per-corner) since there's only one
     /// downmixed signal before it fans out to each corner's own fader.
     pub shaker_lfe_lpf_hz: Option<f32>,
-    /// Whether Huenicorn should auto-launch when the sim reports `Active`
-    /// (see huenicorn.rs's `run_sim_watcher`). Global, like
+    /// Whether Huenicorn should run by itself from a game's first race until
+    /// the game is closed, or in AC while driving (see huenicorn.rs's `GameSession`). Global, like
     /// `shaker_dsp_enabled` — the ambient-lighting rig isn't per-car/profile.
     pub huenicorn_enabled: bool,
     /// How strongly the 360° viewer's ambient tint blends in, 0.0-1.0. See

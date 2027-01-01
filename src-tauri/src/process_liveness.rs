@@ -125,6 +125,18 @@ pub fn comms_matching_cmdline(needle: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether Steam has this game open, menus included. Steam runs each game
+/// under a `reaper SteamLaunch AppId=<id> -- ...` that lives as long as it.
+pub fn steam_game_is_open(app_id: u64) -> bool {
+    !comms_matching_cmdline(&steam_launch_pattern(app_id)).is_empty()
+}
+
+/// The brackets keep the pattern from matching a command line that merely
+/// carries it, such as the `flatpak-spawn` that runs the `pgrep`.
+fn steam_launch_pattern(app_id: u64) -> String {
+    format!("[S]teamLaunch AppId={app_id}( |$)")
+}
+
 /// A pid's `comm`, i.e. exactly what `pgrep -x` matches against.
 fn comm_of(pid: u32) -> Option<String> {
     let path = format!("/proc/{pid}/comm");
@@ -181,6 +193,29 @@ fn is_live(pid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stand-in for Steam's reaper, and a process that only mentions the
+    /// pattern, as `flatpak-spawn` would.
+    #[test]
+    fn finds_a_steam_game_by_its_id_and_not_by_the_search_itself() {
+        let id = 9_900_000_000 + u64::from(std::process::id());
+        let run = |arg: &str| {
+            std::process::Command::new("sh")
+                .args(["-c", "sleep 20; :", "reaper", arg])
+                .spawn()
+                .unwrap()
+        };
+        let mut searcher = run(&steam_launch_pattern(id));
+        assert!(!steam_game_is_open(id));
+        let mut game = run(&format!("SteamLaunch AppId={id} -- game.exe"));
+        let found = (steam_game_is_open(id), steam_game_is_open(id / 10));
+        game.kill().unwrap();
+        game.wait().unwrap();
+        let after = steam_game_is_open(id);
+        searcher.kill().unwrap();
+        searcher.wait().unwrap();
+        assert_eq!((found, after), ((true, false), false));
+    }
     // Only the zombie test spawns a real child; everything else goes
     // through host_command.
     use std::process::Command;

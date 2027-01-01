@@ -48,11 +48,11 @@ const COLOR_CHANGE_EPSILON: f32 = 0.004;
 /// "unreachable for N seconds" check would shoot a perfectly healthy
 /// instance that's just waiting on the prompt.
 const API_MISS_LIMIT: u8 = 5;
-/// Minimum gap between two *automatic* start attempts. Huenicorn pops an
-/// xdg-desktop-portal picker on every launch, so an instance that dies
-/// immediately and repeatedly (e.g. the screen is asleep and there's nothing
-/// to capture) must not turn into a prompt storm — one attempt per this
-/// interval at worst.
+/// Minimum gap between two *automatic* start attempts, so an instance that
+/// dies immediately and repeatedly (e.g. the screen is asleep and there's
+/// nothing to capture) isn't relaunched every tick. Relaunching doesn't ask
+/// for the screen again: huenicorn keeps that choice (see
+/// `reset_screen_selection`).
 const AUTO_START_BACKOFF: Duration = Duration::from_secs(30);
 /// How often `run_gamma_pusher` re-evaluates the day/night blend. Two
 /// seconds is far coarser than `COLOR_POLL_INTERVAL` on purpose: gamma
@@ -67,9 +67,15 @@ const GAMMA_PUSH_INTERVAL: Duration = Duration::from_secs(2);
 /// `COLOR_CHANGE_EPSILON`, applied to a much slower signal.
 const GAMMA_CHANGE_EPSILON: f32 = 0.005;
 
+/// How many consecutive `SIM_POLL_INTERVAL` ticks the game has to be gone
+/// before it counts as closed. simd wipes its data when a race ends and
+/// needs about two seconds to find the game again, and restarting simd looks
+/// the same.
+const GAME_GONE_TICKS: u8 = 5;
+
 /// Set when the user explicitly hits Stop on the Ambient Lights page, cleared
-/// when they hit Start or when the sim next transitions into `Active` (see
-/// `run_sim_watcher`). Only exists because that watcher restarts huenicorn on
+/// when they hit Start or with the first race after the game is next opened
+/// (see `GameSession`). Only exists because that watcher restarts huenicorn on
 /// a *level* check rather than an edge — without this, a manual Stop during a
 /// live session would be undone within ~2s. The auto start/stop path never
 /// touches this flag; only `graphql/huenicorn.rs`'s mutations do.
@@ -987,11 +993,106 @@ pub async fn run_color_poller() {
     }
 }
 
+/// What to do about huenicorn after looking at the game once more.
+#[derive(Debug, PartialEq)]
+enum SessionStep {
+    /// No race yet since the game was opened, or no game.
+    Idle,
+    /// The first race since the game was opened.
+    Began,
+    /// The game is still open: in a race, or in its menus between two.
+    Goes,
+    /// The game was closed.
+    Ended,
+}
+
+/// Assetto Corsa's Steam id, which is what simd reports as `simexe`.
+const ASSETTO_CORSA: u64 = 244210;
+
+/// One look at the game.
+struct Seen {
+    /// Its Steam id, or 0 when simd doesn't say.
+    game: u64,
+    open: bool,
+    status: SimStatus,
+}
+
+impl Seen {
+    /// `last_game` is the one simd named before. In the menus simd goes on
+    /// reporting some games (Galactic Racer) but not others (ACC), so a game
+    /// it says nothing about may still be open: Steam knows.
+    fn now(last_game: u64) -> Self {
+        let (simon, game, status) = read_simdata()
+            .map(|d| (d.simon, d.simexe, build_frame(d).sim_status))
+            .unwrap_or((false, 0, SimStatus::Off));
+        let open = simon
+            || !matches!(status, SimStatus::Off)
+            || (last_game != 0 && process_liveness::steam_game_is_open(last_game));
+        Seen { game, open, status }
+    }
+}
+
+/// One sitting: from the first race until the game is closed. The lights stay
+/// on for all of it, menus between races included: those are part of the game.
+/// Assetto Corsa is the exception. It is started from a separate launcher, so
+/// there a session is the driving itself.
+#[derive(Default)]
+struct GameSession {
+    on: bool,
+    gone_ticks: u8,
+    /// The game simd last named. Kept while simd's data is wiped, as it is when
+    /// a race ends.
+    game: u64,
+}
+
+impl GameSession {
+    /// `lights_on` picks the session up again when this app was restarted in
+    /// the middle of it.
+    fn step(&mut self, seen: Seen, lights_on: bool) -> SessionStep {
+        let Seen { game, open, status } = seen;
+        if game != 0 {
+            self.game = game;
+        }
+        if self.game == ASSETTO_CORSA {
+            self.gone_ticks = 0;
+            let was_on = std::mem::replace(&mut self.on, matches!(status, SimStatus::Active));
+            return match (was_on, self.on) {
+                (false, true) => SessionStep::Began,
+                (true, true) => SessionStep::Goes,
+                (true, false) => SessionStep::Ended,
+                (false, false) => SessionStep::Idle,
+            };
+        }
+        if open {
+            self.gone_ticks = 0;
+            if self.on {
+                return SessionStep::Goes;
+            }
+            self.on = lights_on || matches!(status, SimStatus::Active);
+            return if self.on {
+                SessionStep::Began
+            } else {
+                SessionStep::Idle
+            };
+        }
+        if !self.on {
+            return SessionStep::Idle;
+        }
+        self.gone_ticks += 1;
+        if self.gone_ticks < GAME_GONE_TICKS {
+            return SessionStep::Goes;
+        }
+        self.on = false;
+        self.gone_ticks = 0;
+        SessionStep::Ended
+    }
+}
+
 /// Runs forever; spawn once at startup (see main.rs, alongside
 /// `gamepad::run_watchdog`/`run_color_poller`). Polls `read_simdata()`
-/// every ~2s for `sim_status` and owns huenicorn's whole lifecycle: while
-/// the sim is `Active` and `huenicorn_enabled` is set, huenicorn should be
-/// running and answering; leaving `Active` stops it. `run_color_poller` is a
+/// every ~2s and owns huenicorn's whole lifecycle: for a whole sitting, or
+/// for the driving only in Assetto Corsa (see `GameSession`), with `huenicorn_enabled` set,
+/// huenicorn should be running and answering. `run_color_poller` is a
 /// fully independent permanent loop that notices the process coming and
 /// going on its own — no coordination needed here (see its own doc comment
 /// for why that's deliberate). The Ambient Lights page's manual Start/Stop
@@ -1000,7 +1101,7 @@ pub async fn run_color_poller() {
 ///
 /// The start check is a *level* check, not an edge check — deliberately, and
 /// for the same reason `service_watchdogs::run_monocoque_watchdog` is: one
-/// condition then covers both "the sim just went Active and huenicorn was
+/// condition then covers both "the first race began and huenicorn was
 /// never started this session" and "huenicorn died mid-session", with no
 /// separate crash-recovery path. The edge-triggered version could only ever
 /// recover on the next inactive→Active transition, which in practice meant
@@ -1014,18 +1115,13 @@ pub async fn run_color_poller() {
 /// theoretical one, and it is worse than a clean exit: the process name
 /// still matches, so nothing else here would ever consider replacing it.
 pub async fn run_sim_watcher() {
-    let mut was_active = false;
+    let mut session = GameSession::default();
     let mut api_was_reachable = false;
     let mut api_misses: u8 = 0;
     let mut last_auto_start: Option<Instant> = None;
 
     loop {
         tokio::time::sleep(SIM_POLL_INTERVAL).await;
-
-        let sim_active = read_simdata()
-            .map(|d| build_frame(d).sim_status)
-            .map(|status| matches!(status, SimStatus::Active))
-            .unwrap_or(false);
 
         // Hang detection, before the start check below so a wedged instance
         // is cleared and replaced without waiting an extra tick.
@@ -1051,12 +1147,14 @@ pub async fn run_sim_watcher() {
             api_misses = 0;
         }
 
-        if sim_active {
+        let step = session.step(Seen::now(session.game), is_running());
+
+        if matches!(step, SessionStep::Began | SessionStep::Goes) {
             // A fresh session clears both the manual override and the
             // backoff: whatever the user did last session, and however many
             // times huenicorn failed to come up during it, this is a new
             // chance to start cleanly.
-            if !was_active {
+            if step == SessionStep::Began {
                 set_manually_stopped(false);
                 last_auto_start = None;
             }
@@ -1074,13 +1172,11 @@ pub async fn run_sim_watcher() {
                     eprintln!("run_sim_watcher: failed to start huenicorn: {e}");
                 }
             }
-        } else if was_active {
+        } else if step == SessionStep::Ended {
             if let Err(e) = stop_huenicorn() {
                 eprintln!("run_sim_watcher: failed to stop huenicorn: {e}");
             }
         }
-
-        was_active = sim_active;
     }
 }
 
@@ -1223,6 +1319,103 @@ pub async fn run_gamma_pusher(adapter: Arc<dyn TypiQLAdapter>) {
                 }
                 Err(e) => eprintln!("run_gamma_pusher: {e}"),
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+    use SessionStep::*;
+
+    const RACER: u64 = 4078430;
+    const ACC: u64 = 805550;
+
+    fn seen(game: u64, open: bool, status: SimStatus) -> Seen {
+        Seen { game, open, status }
+    }
+
+    fn check(steps: &[(u64, bool, SimStatus, SessionStep)]) {
+        let mut s = GameSession::default();
+        for (i, (game, open, status, expected)) in steps.iter().enumerate() {
+            let step = s.step(seen(*game, *open, *status), false);
+            assert_eq!(&step, expected, "step {i}");
+        }
+    }
+
+    /// What simd publishes through a race, its end, the menu and another race
+    /// (measured with a replayed race).
+    #[test]
+    fn stays_on_between_races() {
+        check(&[
+            (RACER, true, SimStatus::Menu, Idle),
+            (RACER, true, SimStatus::Active, Began),
+            (RACER, true, SimStatus::Active, Goes),
+            (0, false, SimStatus::Off, Goes),
+            (0, true, SimStatus::Menu, Goes),
+            (RACER, true, SimStatus::Menu, Goes),
+            (RACER, true, SimStatus::Active, Goes),
+        ]);
+    }
+
+    /// simd says nothing in this game's menus; Steam says it is open.
+    #[test]
+    fn stays_on_in_menus_simd_does_not_report() {
+        let mut s = GameSession::default();
+        assert_eq!(s.step(seen(ACC, true, SimStatus::Active), false), Began);
+        for _ in 0..3 * GAME_GONE_TICKS {
+            assert_eq!(s.step(seen(0, true, SimStatus::Off), true), Goes);
+        }
+        assert_eq!(s.game, ACC);
+    }
+
+    #[test]
+    fn ends_once_the_game_is_closed_and_begins_again_with_the_next_race() {
+        let mut s = GameSession::default();
+        s.step(seen(RACER, true, SimStatus::Active), false);
+        for _ in 1..GAME_GONE_TICKS {
+            assert_eq!(s.step(seen(0, false, SimStatus::Off), true), Goes);
+        }
+        assert_eq!(s.step(seen(0, false, SimStatus::Off), true), Ended);
+        assert_eq!(s.step(seen(0, false, SimStatus::Off), false), Idle);
+        assert_eq!(s.step(seen(RACER, true, SimStatus::Menu), false), Idle);
+        assert_eq!(s.step(seen(RACER, true, SimStatus::Active), false), Began);
+    }
+
+    #[test]
+    fn assetto_corsa_only_while_driving() {
+        check(&[
+            (ASSETTO_CORSA, true, SimStatus::Menu, Idle),
+            (ASSETTO_CORSA, true, SimStatus::Active, Began),
+            (ASSETTO_CORSA, true, SimStatus::Active, Goes),
+            // Content Manager is still open, and so is the game to Steam.
+            (0, true, SimStatus::Off, Ended),
+            (0, true, SimStatus::Off, Idle),
+            (ASSETTO_CORSA, true, SimStatus::Active, Began),
+            (ASSETTO_CORSA, true, SimStatus::Menu, Ended),
+            (RACER, true, SimStatus::Active, Began),
+            (0, false, SimStatus::Off, Goes),
+        ]);
+    }
+
+    /// Restarted while the game is in a menu with the lights on: closing the
+    /// game still has to turn them off.
+    #[test]
+    fn a_restarted_app_picks_the_session_up() {
+        let mut s = GameSession::default();
+        assert_eq!(s.step(seen(RACER, true, SimStatus::Menu), true), Began);
+        for _ in 1..GAME_GONE_TICKS {
+            s.step(seen(0, false, SimStatus::Off), true);
+        }
+        assert_eq!(s.step(seen(0, false, SimStatus::Off), true), Ended);
+    }
+
+    /// Lights started by hand without a game are nobody else's to stop.
+    #[test]
+    fn leaves_lights_alone_without_a_game() {
+        let mut s = GameSession::default();
+        for _ in 0..10 {
+            assert_eq!(s.step(seen(0, false, SimStatus::Off), true), Idle);
         }
     }
 }
