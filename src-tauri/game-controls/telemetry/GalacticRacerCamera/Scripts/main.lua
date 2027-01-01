@@ -11,7 +11,8 @@ local PRESS_WINDOW = 1.0     -- s in which a new view counts as the result of yo
 local STEP = 0.7             -- s between two presses by the mod: long enough to see what the last one did
 local MOVING = 30.0          -- km/h: from here on the race has started
 local GIVE_UP = 20.0         -- s of driving without reaching the view
-local MAX_PRESSES = 200
+local SLOW_AFTER = 60        -- presses without effect before it only tries every SLOW seconds: an intro can wait for minutes
+local SLOW = 2.0
 local LEARN_AFTER = 8.0      -- s of driving in one view before it counts as chosen, while nothing is remembered yet
 
 -- The chosen view is kept next to the script, so it survives a restart of the game.
@@ -60,7 +61,8 @@ local yourPress, mine = -100, false
 local job = nil              -- what is left to do for this vehicle: { presses, next, moving, seen, from }
 
 local function press(now)
-    job.presses, job.next, job.from = job.presses + 1, now + STEP, lastView
+    job.presses, job.from = job.presses + 1, lastView
+    job.next = now + (job.presses > SLOW_AFTER and SLOW or STEP)
     mine = true
     local ok, err = pcall(function() camera:OnChangeCamera() end)
     mine = false
@@ -79,7 +81,7 @@ local function work(now, pawn)
         return
     end
     job.reached = false
-    if (job.moving and now - job.moving > GIVE_UP) or job.presses >= MAX_PRESSES then
+    if job.moving and now - job.moving > GIVE_UP then
         log("gave up: still " .. lastView .. ", wanted " .. wanted) job = nil return
     end
     if job.from and job.from ~= lastView then
