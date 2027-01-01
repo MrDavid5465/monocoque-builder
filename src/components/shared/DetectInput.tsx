@@ -36,7 +36,7 @@ export function useDetectInput(buttons: boolean, hint: string, onDetected: (inpu
       setBusy(false);
     }
   };
-  return { run, status, busy };
+  return { run, status, busy, clear: () => setStatus(null) };
 }
 
 interface Props {

@@ -6,28 +6,23 @@ import { RowButtonConfig } from '../../lib/typical-admin-fabric/lib/ListControls
 import { DisplaySchema } from '../../lib/typical-admin';
 import DetectInput, { DetectedInput, useDetectInput } from '../shared/DetectInput';
 import { editableColumns } from '../shared/editableColumn';
-import { DefaultButton } from '../../lib/denim-fabric/lib';
+import { DefaultButton, PrimaryButton } from '../../lib/denim-fabric/lib';
 import { useHubCacheSync } from '../Telemetry/hubCacheSync';
+import BindingsWizard from './BindingsWizard';
 import ControllerView from './ControllerView';
 import {
   ADD_BINDING, BINDING_CHANGED, GET_BINDINGS, GameControlBinding, REMOVE_BINDING, UPDATE_BINDING,
 } from './queries';
 import {
-  hasPressPoint, isCentred, NEW_BINDING, OUTPUTS, outputFor, outputText, PadControl, playsOn, usedBy,
+  describeInput, hasPressPoint, HINT, inputOf, isCentred, nameAfterMove, nameFor, NEW_BINDING, OUTPUTS, outputFor, outputText, PadControl,
+  playsOn, usedBy,
 } from './schema';
 
-const describe = (b: GameControlBinding) =>
-  b.device ? `${b.deviceName ?? b.device}, ${b.kind} ${b.code}` : 'Not set';
-
-const HINT = 'Press the button, push the pedal all the way down, or turn the wheel…';
-const inputOf = (found: DetectedInput) => ({
-  device: found.device, deviceName: found.deviceName, kind: found.kind.toLowerCase(), code: found.code,
-  released: found.released, pressed: found.pressed,
-});
 const NO_INPUT = { device: '', deviceName: null, released: null, pressed: null };
 
 const Bindings: React.FC<{ profileId: string }> = ({ profileId }) => {
   const client = useApolloClient();
+  const [wizard, setWizard] = useState<GameControlBinding[] | null>(null);
   const [selected, setSelected] = useState<PadControl | null>(null);
   const { data } = useQuery(GET_BINDINGS, { variables: { profileId } });
   useHubCacheSync(BINDING_CHANGED);
@@ -39,10 +34,14 @@ const Bindings: React.FC<{ profileId: string }> = ({ profileId }) => {
 
   const save = (id: string, change: Partial<GameControlBinding>) => update({ variables: { id, update: change } });
 
-  // Asks the backend, not this page's copy: a control added elsewhere may not be here yet.
-  const othersUsing = async (found: DetectedInput, exceptId?: string) => {
+  // Asks the backend, not this page's copy: a change made elsewhere may not be here yet.
+  const stored = async (): Promise<GameControlBinding[]> => {
     const fresh = await client.query({ query: GET_BINDINGS, variables: { profileId }, fetchPolicy: 'network-only' });
-    return usedBy((fresh.data as any).getGameControlBindings, found, exceptId);
+    return (fresh.data as any).getGameControlBindings;
+  };
+  const openWizard = async () => setWizard(await stored());
+  const othersUsing = async (found: DetectedInput, exceptId?: string) => {
+    return usedBy(await stored(), found, exceptId);
   };
   const confirmMove = (b: GameControlBinding, where: string, rest = '') => confirmAsync(
     `This control is already used by "${b.name}" (${outputText(b.output)}). Move it to ${where}?${rest}`,
@@ -66,11 +65,11 @@ const Bindings: React.FC<{ profileId: string }> = ({ profileId }) => {
     const output = outputFor(selected, found);
     const [taken] = await othersUsing(found);
     if (!taken) {
-      await create({ variables: { values: { ...NEW_BINDING, ...inputOf(found), name: selected.label, output, profileId } } });
+      await create({ variables: { values: { ...NEW_BINDING, ...inputOf(found), name: nameFor(output), output, profileId } } });
     } else if (playsOn(selected, taken.output)) {
       throw new Error(`"${taken.name}" already uses this control for ${outputText(taken.output)}.`);
     } else if (await confirmMove(taken, outputText(output))) {
-      await save(taken.id, { ...inputOf(found), output });
+      await save(taken.id, { ...inputOf(found), output, name: nameAfterMove(taken, output) });
     }
   };
   const adding = useDetectInput(true, HINT, addDetected);
@@ -87,12 +86,12 @@ const Bindings: React.FC<{ profileId: string }> = ({ profileId }) => {
     name: column('name', 'Name', { options: { minWidth: 140, maxWidth: 200 } }),
     input: {
       label: 'Control',
-      options: { minWidth: 180, maxWidth: 240, sortValue: describe },
+      options: { minWidth: 180, maxWidth: 240, sortValue: describeInput },
       onRender: ({ values }: { values: GameControlBinding }) => (
         <DetectInput
           buttons
           hint={HINT}
-          current={describe(values)}
+          current={describeInput(values)}
           onDetected={found => handleDetected(values, found)}
         />
       ),
@@ -114,12 +113,20 @@ const Bindings: React.FC<{ profileId: string }> = ({ profileId }) => {
     { key: 'remove', label: 'Remove', icon: 'Delete', danger: true, onClick: handleRemove },
   ];
 
+  if (wizard) return <BindingsWizard profileId={profileId} bindings={wizard} onClose={() => setWizard(null)} />;
+
   return (
     <div>
+      {!!data && bindings.length === 0 && (
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 8 }}>
+          <PrimaryButton text="Set up the controls" onClick={() => void openWizard()} />
+          <span style={{ opacity: 0.75 }}>Goes through the controller one button at a time.</span>
+        </div>
+      )}
       <ControllerView
         bound={control => bindings.filter(b => playsOn(control, b.output)).map(b => b.name)}
         selected={selected}
-        onSelect={setSelected}
+        onSelect={control => { adding.clear(); setSelected(control); }}
         disabled={adding.busy}
       />
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12, minHeight: 32, margin: '4px 0 8px' }}>
@@ -128,7 +135,7 @@ const Bindings: React.FC<{ profileId: string }> = ({ profileId }) => {
           ? `${shown.length ? '' : 'Nothing plays this yet. '}Click "Add", then use the control that should play it.`
           : 'Click a part of the controller to see what plays it.')}
         </span>
-        {selected && <DefaultButton text="Show all" disabled={adding.busy} onClick={() => setSelected(null)} />}
+        {selected && <DefaultButton text="Show all" disabled={adding.busy} onClick={() => { adding.clear(); setSelected(null); }} />}
       </div>
       <DetailsGrid
         name="GameControlBindings"
@@ -139,6 +146,7 @@ const Bindings: React.FC<{ profileId: string }> = ({ profileId }) => {
           if (selected) void adding.run();
           else void create({ variables: { values: { ...NEW_BINDING, profileId } } });
         }}
+        customButtons={[{ key: 'wizard', label: 'Setup wizard', icon: 'Processing', onClick: () => void openWizard(), disabled: adding.busy }]}
         rowButtons={rowButtons}
         columnSelectable
         storageKey="game-control-bindings-columns"

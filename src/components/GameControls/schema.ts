@@ -1,3 +1,4 @@
+import type { DetectedInput } from '../shared/DetectInput';
 import { FORCE_FIELDS, ForceField, ForceValues, GameControlBinding } from './queries';
 
 // What a control can play on the virtual Xbox controller: wheelpad.py's
@@ -60,10 +61,27 @@ export const playsOn = (control: PadControl, output: string) => output === contr
 export const outputFor = (control: PadControl, found: { kind: string; released: number | null }) =>
   found.kind.toLowerCase() === 'axis' && found.released === null ? wholeAxis(control.id) : control.id;
 
+export const HINT = 'Press the button, push the pedal all the way down, or turn the wheel…';
+
+export const describeInput = (b: Pick<GameControlBinding, 'device' | 'deviceName' | 'kind' | 'code'>) =>
+  b.device ? `${b.deviceName ?? b.device}, ${b.kind} ${b.code}` : 'Not set';
+
+/** What a binding stores of a control that was just used. */
+export const inputOf = (found: DetectedInput) => ({
+  device: found.device, deviceName: found.deviceName, kind: found.kind.toLowerCase(), code: found.code,
+  released: found.released, pressed: found.pressed,
+});
+
+/** What a new binding is called: after what it plays. */
+export const nameFor = (output: string) => PAD_CONTROLS.find(c => c.id === output)?.label ?? outputText(output);
+/** A binding named after what it played is renamed when it moves; a name someone gave it stays. */
+export const nameAfterMove = (b: Pick<GameControlBinding, 'name' | 'output'>, output: string) =>
+  (b.name === nameFor(b.output) ? nameFor(output) : b.name);
+
 /** The bindings already using this wheel, pedal or button. One of them can only do one thing. */
-export const usedBy = (
-  bindings: GameControlBinding[], found: { device: string; kind: string; code: number }, exceptId?: string,
-) => bindings.filter(b => b.id !== exceptId && !!b.device
+export const usedBy = <B extends Pick<GameControlBinding, 'device' | 'kind' | 'code'> & { id?: string }>(
+  bindings: B[], found: { device: string; kind: string; code: number }, exceptId?: string,
+) => bindings.filter(b => (exceptId === undefined || b.id !== exceptId) && !!b.device
   && b.device === found.device && b.kind === found.kind.toLowerCase() && b.code === found.code);
 
 const STICKS_AND_TRIGGERS = /^([lr][xyt]|d[xy])[+-]?$/;
