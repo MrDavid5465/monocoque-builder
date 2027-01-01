@@ -46,8 +46,8 @@ export interface EditableColumnConfig<Row> {
   fallback?: any;
   /** Rows this returns false for get an empty cell. */
   visible?: (row: Row) => boolean;
-  /** Column width bounds, as in any DisplayField. */
-  options?: { minWidth?: number; maxWidth?: number };
+  /** Column width bounds and what to sort by, as in any DisplayField. */
+  options?: { minWidth?: number; maxWidth?: number; sortValue?: (row: Row) => unknown };
 }
 
 /** Binds a page's save function once and returns its column factory. */

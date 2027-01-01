@@ -18,18 +18,8 @@ export interface DetectedInput {
   pressed: number | null;
 }
 
-interface Props {
-  text?: string;
-  /** Buttons, wheels and sticks count too, not only pedals. */
-  buttons?: boolean;
-  /** Shown while waiting: what to do. */
-  hint: string;
-  /** Shown otherwise: what is set now. */
-  current: string;
-  onDetected: (input: DetectedInput) => unknown;
-}
-
-const DetectInput: React.FC<Props> = ({ text = 'Detect', buttons = false, hint, current, onDetected }) => {
+/** Waits for a control to be used, then hands it over. `status` is what to show meanwhile, or what went wrong. */
+export function useDetectInput(buttons: boolean, hint: string, onDetected: (input: DetectedInput) => unknown) {
   const [detect] = useMutation(DETECT_INPUT);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,6 +36,22 @@ const DetectInput: React.FC<Props> = ({ text = 'Detect', buttons = false, hint, 
       setBusy(false);
     }
   };
+  return { run, status, busy };
+}
+
+interface Props {
+  text?: string;
+  /** Buttons, wheels and sticks count too, not only pedals. */
+  buttons?: boolean;
+  /** Shown while waiting: what to do. */
+  hint: string;
+  /** Shown otherwise: what is set now. */
+  current: string;
+  onDetected: (input: DetectedInput) => unknown;
+}
+
+const DetectInput: React.FC<Props> = ({ text = 'Detect', buttons = false, hint, current, onDetected }) => {
+  const { run, status, busy } = useDetectInput(buttons, hint, onDetected);
   return (
     <div>
       <DefaultButton text={text} disabled={busy} onClick={run} />

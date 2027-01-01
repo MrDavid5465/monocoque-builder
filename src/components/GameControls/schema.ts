@@ -36,6 +36,36 @@ export const OUTPUTS = [
   { text: 'Guide', value: 'guide' },
 ];
 
+export const outputText = (output: string) => OUTPUTS.find(o => o.value === output)?.text ?? output;
+
+/** One thing to click on the drawing of the controller. */
+export interface PadControl {
+  /** The output it stands for; a direction of a stick or the D-pad is a half, e.g. "lx-". */
+  id: string;
+  label: string;
+}
+
+const DIRECTIONS = [['y-', 'up'], ['y+', 'down'], ['x-', 'left'], ['x+', 'right']];
+export const PAD_CONTROLS: PadControl[] = [
+  ...['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'l3', 'r3', 'view', 'menu', 'guide']
+    .map(id => ({ id, label: outputText(id) })),
+  ...[['l', 'Left stick'], ['r', 'Right stick'], ['d', 'D-pad']]
+    .flatMap(([part, label]) => DIRECTIONS.map(([d, text]) => ({ id: part + d, label: `${label}: ${text}` }))),
+];
+
+const wholeAxis = (id: string) => id.replace(/[+-]$/, '');
+/** Whether a binding belongs to this part of the drawing: "left" includes what plays left and right. */
+export const playsOn = (control: PadControl, output: string) => output === control.id || output === wholeAxis(control.id);
+/** What a control that was just used plays there: a wheel or stick gets both directions, the rest only the one. */
+export const outputFor = (control: PadControl, found: { kind: string; released: number | null }) =>
+  found.kind.toLowerCase() === 'axis' && found.released === null ? wholeAxis(control.id) : control.id;
+
+/** The bindings already using this wheel, pedal or button. One of them can only do one thing. */
+export const usedBy = (
+  bindings: GameControlBinding[], found: { device: string; kind: string; code: number }, exceptId?: string,
+) => bindings.filter(b => b.id !== exceptId && !!b.device
+  && b.device === found.device && b.kind === found.kind.toLowerCase() && b.code === found.code);
+
 const STICKS_AND_TRIGGERS = /^([lr][xyt]|d[xy])[+-]?$/;
 
 /** A pedal or paddle axis that plays a button needs a point where it presses. */
